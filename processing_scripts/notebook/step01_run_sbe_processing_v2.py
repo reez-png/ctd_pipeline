@@ -3153,16 +3153,21 @@ for _, file_row in inventory.iterrows():
             record["return_code"] = return_code
 
             expected_output = find_expected_output(module_output_dir, output_file, started_at=module_started_at)
-            if return_code == 0 and expected_output is not None and expected_output.name != output_file:
-                # Bottle Summary wrote the name in lower case (p45_08_ctd_03.btl); the cast id is the join key
-                # downstream, so restore it. A case-only rename is allowed on Windows.
-                try:
-                    canonical = module_output_dir / output_file
-                    expected_output.rename(canonical)
-                    record["output_renamed_from"] = expected_output.name
-                    expected_output = canonical
-                except OSError as rename_err:
-                    record["output_renamed_from"] = f"FAILED_TO_RENAME:{expected_output.name}:{rename_err}"
+            if return_code == 0 and expected_output is not None:
+                # Bottle Summary writes the name in lower case (p45_08_ctd_03.btl). Windows paths compare without
+                # case, so the path above already "matches"; read the name actually on disk instead. The cast id
+                # is the join key downstream, so restore its case (via a temporary name, safe for a case-only
+                # rename on any file system).
+                on_disk = next((p for p in module_output_dir.iterdir() if p.name.lower() == output_file.lower()), None)
+                if on_disk is not None and on_disk.name != output_file:
+                    try:
+                        tmp = on_disk.with_name(on_disk.name + ".renaming")
+                        on_disk.rename(tmp)
+                        tmp.rename(module_output_dir / output_file)
+                        record["output_renamed_from"] = on_disk.name
+                        expected_output = module_output_dir / output_file
+                    except OSError as rename_err:
+                        record["output_renamed_from"] = f"FAILED_TO_RENAME:{on_disk.name}:{rename_err}"
             if return_code == 0 and expected_output is not None:
                 record["status"] = "success"
                 record["actual_output_file"] = str(expected_output)
