@@ -22,12 +22,19 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 - step01 blanks the input and output folders, output file and name append in its working PSA copies (a bottle PSA
   saved with name append `_test` gave `<cast>_test.ros` on P45_08, so no cast got a `.btl`); renames DatCnv's `.ros`
   and `.bl` with its `.cnv`; converts a cast again in profile mode when bottle-mode DatCnv writes nothing; reports a
-  missing `.ros` on a cast with an `.afm` as a failure (it had read "no bottle firings"); warns when the no-`.afm`
-  profile PSA converts different variables from the bottle PSA. `fix_psa_output_paths.py` retired.
+  missing `.ros` on a cast with an `.afm` as a failure (it had read "no bottle firings"). `fix_psa_output_paths.py`
+  retired.
+- step01 builds the no-`.afm` profile DatCnv PSA from `01_datcnv_bottles.psa` first (the June 2026 `.bak` it used
+  had oxygen tau correction ON, against OFF for the bottle casts and in PROCESSING_PARAMETERS, so P45_08 casts 06,
+  09 and 10 were converted differently); processes a cast whose `.afm` holds no firings profile-only, saying so
+  (P45_08_CTD_09: SBE 55 header only); warns about Sea-Bird files in L0 with no extension (P45_08_CTD_01); renames
+  Bottle Summary's lower-case `.btl` to the cast id.
 
 ### Added
 - `tools/export_btl_pierre.py` and `suncat.btl`: `.btl` files to Pierre's bottle template with the full statistics;
   Sea-Bird's derived values where Bottle Summary wrote them, its formulas otherwise, every source stated.
+  Cast ids in the pipeline's spelling whatever the file's case; stray `.btl` (a GUI run's `_test`) skipped; depth at
+  the `07_derive.psa` latitude when a cast has no position.
 - step02b (SUNA response time and the lag-aware bottle test), SUNA step04 (clock lag), step08 (L3 gridding).
 - Per-bin down/up nitrate check in step08 (`nitrate_updown_uM`, `nitrate_hyst_flag`).
 - SUNA spectral QC: surface breaks inside the CTD's wet interval, out-of-water windows per cast.

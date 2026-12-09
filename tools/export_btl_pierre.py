@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -122,7 +123,8 @@ def template_row(row: Dict[str, str], btl: BtlFile, ctx: dict) -> tuple:
         lat = pos[0] if pos is not None else ctx["latitude"]
         if lat is not None:
             out["Depth [m]"] = f"{depth_salt_water(float(out['Pressure [dBar]']), lat):.3f}"
-            prov["depth_source"] = f"UNESCO 1983 from pressure, lat {lat:.3f}"
+            where = "cast position" if pos is not None else ctx.get("lat_label", "")
+            prov["depth_source"] = f"UNESCO 1983 from pressure, lat {lat:.3f} ({where})"
 
     # Oxygen: Bottle Summary's values, else from umol/L with Sea-Bird's 44.660 umol per ml
     o2_umol_l, _ = _avg(row, O2_UMOL_L)
@@ -176,7 +178,7 @@ def notes_text(cruise: str, files: List[BtlFile], mapped: List[tuple], ctx: dict
         for k in ("position_source", "depth_source", "do_mll_source", "do_umolkg_source", "transmission_source",
                   "fluorescence_column", "par_source"):
             if p[k]:
-                sources.setdefault(k, set()).add(p[k].split(",")[0] if k == "depth_source" else p[k])
+                sources.setdefault(k, set()).add(re.sub(r", lat [-0-9.]+", "", p[k]) if k == "depth_source" else p[k])
     lines = [
         f"Bottle export for {cruise}: {len(mapped)} bottles from {len(files)} casts.",
         "",
@@ -200,8 +202,8 @@ def notes_text(cruise: str, files: List[BtlFile], mapped: List[tuple], ctx: dict
         "Potential Temperature [C] 1": "Potemp090C not in the .btl; add it to Bottle Summary's derived variables",
         "DO [umol/kg] 1": "Sbox0Mm/Kg (or sigma-theta) not in the .btl; add it to Bottle Summary's derived variables",
         "DO saturation [%] 1": "Sbeox0PS not in the .btl; add it to Bottle Summary's derived variables",
-        "Latitude": "no NMEA fix in the .btl and no row in stations.csv",
-        "Longitude": "no NMEA fix in the .btl and no row in stations.csv",
+        "Latitude": "no NMEA fix in the .btl and no row in stations.csv (tools/make_stations_table.py <CRUISE> --write)",
+        "Longitude": "no NMEA fix in the .btl and no row in stations.csv (tools/make_stations_table.py <CRUISE> --write)",
         "Depth [m]": "no DepSM in the .btl and no latitude to compute it",
         "Beam Transmission [%}": "no CStarTr0 and no C-Star path length found",
     }
@@ -213,6 +215,9 @@ def notes_text(cruise: str, files: List[BtlFile], mapped: List[tuple], ctx: dict
         "  channel is chlorophyll, and whether its scale factor is the factory value, is not settled; treat it as",
         "  relative fluorescence until checked against extracted chlorophyll.",
         "  DO from the SBE 43 is uncorrected by Winkler titrations.",
+        "  Depth computed at a nominal latitude (07_derive.psa, the one the profiles use) differs from depth at the",
+        "  true latitude by under 1 mm at 100 m on this shelf (gravity changes by 8e-6 of itself between 5.0 and",
+        "  5.5 degrees N).",
         "  Transmission derived from the mean attenuation differs from the mean of the scan transmissions only at",
         "  second order in the attenuation's spread within the bottle window.",
         "  Template headers are spelled as received ('[%}', 'Conductivity [S/m]2', leading space before PAR).",
@@ -227,7 +232,8 @@ def main(argv=None) -> int:
     ap.add_argument("-o", "--output", type=Path, help="output folder (default: <input folder>/Pierre_CSV)")
     ap.add_argument("--stations", type=Path, help="stations.csv (default: the cruise's metadata/stations.csv)")
     ap.add_argument("--xmlcon", type=Path, help="instrument .xmlcon, for the C-Star path length if the .btl lacks it")
-    ap.add_argument("--latitude", type=float, help="latitude for depth when a cast has no position")
+    ap.add_argument("--latitude", type=float, help="latitude for depth when a cast has no position (cruise mode "
+                    "defaults to the one in psa/07_derive.psa, which the profiles' depth uses)")
     ap.add_argument("--fluor-column", default="FlECO-AFL", help="which .btl fluorescence variable goes in the "
                     "template (default FlECO-AFL; the second ECO channel is FlECO-AFL1)")
     ap.add_argument("--par-umol-per-joule", type=float, default=None,
@@ -239,6 +245,7 @@ def main(argv=None) -> int:
     cruise = a.cruise or ""
     stations = a.stations
     xmlcon = a.xmlcon
+    latitude, lat_label = a.latitude, "--latitude"
     if a.input is not None:
         src = a.input
     else:
@@ -251,15 +258,45 @@ def main(argv=None) -> int:
                 xmlcon = pp.find_xmlcon(a.cruise)
             except Exception:
                 xmlcon = None
+        if latitude is None:
+            derive = pp.project_root() / "psa" / "07_derive.psa"
+            if derive.exists():
+                m = re.search(r'<Latitude\s+value="([-0-9.]+)"', derive.read_text(encoding="utf-8", errors="replace"))
+                if m:
+                    latitude, lat_label = float(m.group(1)), "07_derive.psa"
     files = sorted(p for p in src.iterdir() if p.is_file() and p.suffix.lower() == ".btl") if src.is_dir() \
         else ([src] if src.is_file() and src.suffix.lower() == ".btl" else [])
     if not files:
         ap.error(f"no .btl files in {src}")
     out = a.output or (src if src.is_dir() else src.parent) / "Pierre_CSV"
-    cruise = cruise or files[0].stem.rsplit("_CTD_", 1)[0]
+
+    # Cast ids: <CRUISE>_CTD_<n> in the pipeline's spelling, whatever case Bottle Summary wrote the file name in
+    # (it wrote p45_08_ctd_03.btl on P45_08). In cruise mode anything else (a GUI test run's _test.btl) is skipped.
+    cast_ids, skipped = {}, []
+    for p in files:
+        m = re.fullmatch(r"(.+)_CTD_(\d+)", p.stem, re.I)
+        if m is None or (a.cruise and m.group(1).upper() != a.cruise.upper()):
+            skipped.append(p.name)
+            continue
+        cid = f"{(a.cruise or m.group(1)).upper()}_CTD_{m.group(2)}"
+        if cid in cast_ids.values():
+            ap.error(f"two .btl files for {cid}: {p.name} and "
+                     f"{next(k.name for k, v in cast_ids.items() if v == cid)}")
+        cast_ids[p] = cid
+    if skipped:
+        print(f"Skipped (not <CRUISE>_CTD_<n>.btl): {', '.join(skipped)}")
+    if not cast_ids:
+        ap.error(f"no <CRUISE>_CTD_<n>.btl files in {src}")
+    cruise = cruise or next(iter(cast_ids.values())).rsplit("_CTD_", 1)[0]
 
     # Parse everything before writing anything: one malformed file stops the export instead of thinning it.
-    parsed = [parse_btl(p) for p in files]
+    parsed = []
+    for p, cid in cast_ids.items():
+        b = parse_btl(p)
+        b.cast_id = cid
+        for r in b.rows:
+            r["cast_id"] = cid
+        parsed.append(b)
     station_pos = read_stations(stations)
     xml_len = cstar_path_length(xmlcon.read_text(encoding="utf-8", errors="replace")) \
         if xmlcon is not None and Path(xmlcon).exists() else None
@@ -268,7 +305,8 @@ def main(argv=None) -> int:
     mapped_all, native_all, native_fields = [], [], ["cast_id", "source_file", "source_hex_file",
                                                      "bottle_position", "date", "time"]
     for b in parsed:
-        ctx = {"nmea": nmea_position(b.header), "stations": station_pos, "latitude": a.latitude,
+        ctx = {"nmea": nmea_position(b.header), "stations": station_pos, "latitude": latitude,
+               "lat_label": lat_label,
                "path_length": cstar_path_length("\n".join(b.header)) or xml_len,
                "fluor_column": a.fluor_column, "par_factor": a.par_umol_per_joule}
         mapped = [template_row(r, b, ctx) for r in b.rows]

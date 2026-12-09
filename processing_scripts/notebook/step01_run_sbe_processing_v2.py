@@ -1348,7 +1348,12 @@ def prepare_no_space_work_folder(inventory: pd.DataFrame, clean_existing_work_fo
         afm_src = row.get("afm_file", "") if hasattr(row, "get") else ""
         if APPLY_BOTTLES and afm_src:
             afm_src_path = Path(afm_src)
-            if afm_src_path.exists() and afm_src_path.stat().st_size > 0:
+            n_firings = afm_firing_count(afm_src_path) if afm_src_path.exists() else 0
+            if afm_src_path.exists() and n_firings == 0:
+                print(f"NOTE: {afm_src_path.name} holds no bottle firings (SBE 55 status header only); "
+                      f"{cast_id} is processed profile-only. If bottles were closed on this cast, their depths "
+                      f"must come from the sampling log (build_bottle_table.py).")
+            if afm_src_path.exists() and n_firings > 0:
                 target_afm = target_raw.with_suffix(afm_src_path.suffix)
                 shutil.copy2(afm_src_path, target_afm)
                 try:
@@ -1942,12 +1947,15 @@ def ensure_profile_datcnv_psa_in_work() -> str:
     """Guarantee a profile (.cnv-only) DatCnv PSA exists in the work folder as 01_datcnv.psa, so a cast
     WITHOUT an .afm falls back cleanly. Bottle-mode DatCnv (Source of scan range = AFM) HANGS on a cast
     that has no .afm, so a dependable profile fallback is essential. It is built with CreateFile=0 (data
-    file only, no .ros, so no .afm is ever read) from, in priority order: psa/01_datcnv.psa, the newest
-    psa/01_datcnv.psa.bak*, or psa/01_datcnv_bottles.psa. Returns the source filename. Raises if none
-    is present."""
-    sources = [PSA_ROOT / "01_datcnv.psa"]
+    file only, no .ros, so no .afm is ever read) from, in priority order: psa/01_datcnv_bottles.psa (so the
+    profile-only casts get exactly the bottle casts' variables and oxygen settings), psa/01_datcnv.psa, or the
+    newest psa/01_datcnv.psa.bak*. Returns the source filename. Raises if none is present.
+
+    P45_08 showed why the bottle PSA comes first: the June 2026 .bak used before converted oxygen with tau
+    correction ON, the bottle PSA (and docs/PROCESSING_PARAMETERS.md) with it OFF, so casts 06, 09 and 10 had
+    differently corrected sbeox0Mm/L from the other six."""
+    sources = [PSA_ROOT / "01_datcnv_bottles.psa", PSA_ROOT / "01_datcnv.psa"]
     sources += sorted(PSA_ROOT.glob("01_datcnv.psa.bak*"), key=lambda p: p.stat().st_mtime, reverse=True)
-    sources.append(PSA_ROOT / "01_datcnv_bottles.psa")
     src = next((p for p in sources if p.exists() and p.stat().st_size > 0), None)
     if src is None:
         raise FileNotFoundError(
@@ -1955,29 +1963,14 @@ def ensure_profile_datcnv_psa_in_work() -> str:
             f"Add 01_datcnv.psa (or a 01_datcnv.psa.bak*, or 01_datcnv_bottles.psa) to {PSA_ROOT}.")
     text = src.read_text(encoding="utf-8", errors="replace")
     patched = re.sub(r'(<CreateFile\s+value=")\d+(")', r'\g<1>0\g<2>', text)   # .cnv only => no .afm needed
+    patched = re.sub(r'(<ScanRangeSource\s+value=")\d+(")', r'\g<1>3\g<2>', patched)   # the profile default
     if '<CreateFile value="0"' not in patched:
         patched = text                                                         # no CreateFile tag; use as-is
     (SBE_WORK_PSA_ROOT / "01_datcnv.psa").write_text(patched, encoding="utf-8")
 
-    # The fallback must convert the same variables as the bottle PSA, or the casts without an .afm get different
-    # .cnv columns from the rest of the cruise (P45_08: the fallback came from a June 2026 .bak).
-    bottles = PSA_ROOT / "01_datcnv_bottles.psa"
-    if src != bottles and bottles.exists():
-        def _vars(t: str) -> List[str]:
-            return re.findall(r'FullName\s+value="([^"]*)"', t)
-        prof_vars = _vars(text)
-        bot_vars = _vars(bottles.read_text(encoding="utf-8", errors="replace"))
-        if prof_vars != bot_vars:
-            only_b = [v for v in bot_vars if v not in prof_vars]
-            only_p = [v for v in prof_vars if v not in bot_vars]
-            print(f"WARNING: the profile fallback ({src.name}) and 01_datcnv_bottles.psa convert different "
-                  f"variables, so casts without an .afm will have different .cnv columns.")
-            if only_b:
-                print(f"         only in the bottle PSA:  {only_b}")
-            if only_p:
-                print(f"         only in the fallback:    {only_p}")
-            if not only_b and not only_p:
-                print("         same variables, different order.")
+    # If the bottle PSA is absent the fallback came from elsewhere; say which settings that changes.
+    if src.name != "01_datcnv_bottles.psa":
+        print(f"NOTE: profile fallback built from {src.name} (no 01_datcnv_bottles.psa in {PSA_ROOT}).")
     return src.name
 
 
@@ -1992,6 +1985,20 @@ def find_afm_for_cast(hex_path: Path) -> Optional[Path]:
         if cand.exists():
             return cand
     return None
+
+
+def afm_firing_count(afm_path: Path) -> int:
+    """Number of bottle-firing records in an .afm: the lines after '*END*' that start with a bottle number.
+
+    SeatermAF writes the SBE 55 status as '*' header lines, then '*END*', then one line per firing, e.g.
+    '1  1   04 Dec 2026 10:02:36  confirmed   13.8  1510'. An .afm uploaded when the SBE 55 had recorded nothing
+    (P45_08_CTD_09: 437 bytes, header only) makes bottle-mode DatCnv stop without writing anything."""
+    lines = afm_path.read_bytes().decode("latin-1").splitlines()
+    try:
+        end = next(i for i, ln in enumerate(lines) if ln.strip().upper() == "*END*")
+    except StopIteration:
+        return 0
+    return sum(1 for ln in lines[end + 1:] if re.match(r"^\s*\d+\s+\d+\s", ln))
 
 
 # ==========================================================================
@@ -2054,6 +2061,21 @@ if not raw_files:
         f"No raw files found under:\n{RAW_INPUT_ROOT}\n\n"
         f"Patterns used:\n{RAW_FILE_PATTERNS}"
     )
+
+# A cast saved without its extension (P45_08_CTD_01 on P45_08) is invisible to *.hex; name it rather than skip it.
+_found = {p.resolve() for p in raw_files}
+for _p in sorted(RAW_INPUT_ROOT.rglob("*")):
+    if _p.is_file() and _p.suffix == "" and _p.resolve() not in _found:
+        try:
+            _head = _p.open("rb").read(1024).decode("latin-1")
+        except OSError:
+            continue
+        if _head.startswith("* Sea-Bird"):
+            # The header's own FileName line says what the upload was saved as (.hex data or .afm firings).
+            _m = re.search(r"^\*\s*FileName\s*=\s*.*?(\.[A-Za-z]+)\s*$", _head, re.M)
+            _ext = _m.group(1).lower() if _m else "?"
+            print(f"WARNING: {_p} ({_p.stat().st_size} bytes) is a Sea-Bird file with no extension, so it was NOT "
+                  f"processed. Its header names a {_ext} file; rename it to {_p.name}{_ext} and run again.")
 
 sidecar_xml_files = sorted(set(RAW_INPUT_ROOT.rglob("*.XML")) | set(RAW_INPUT_ROOT.rglob("*.xml")))
 
@@ -3131,6 +3153,16 @@ for _, file_row in inventory.iterrows():
             record["return_code"] = return_code
 
             expected_output = find_expected_output(module_output_dir, output_file, started_at=module_started_at)
+            if return_code == 0 and expected_output is not None and expected_output.name != output_file:
+                # Bottle Summary wrote the name in lower case (p45_08_ctd_03.btl); the cast id is the join key
+                # downstream, so restore it. A case-only rename is allowed on Windows.
+                try:
+                    canonical = module_output_dir / output_file
+                    expected_output.rename(canonical)
+                    record["output_renamed_from"] = expected_output.name
+                    expected_output = canonical
+                except OSError as rename_err:
+                    record["output_renamed_from"] = f"FAILED_TO_RENAME:{expected_output.name}:{rename_err}"
             if return_code == 0 and expected_output is not None:
                 record["status"] = "success"
                 record["actual_output_file"] = str(expected_output)

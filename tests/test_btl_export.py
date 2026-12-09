@@ -161,6 +161,29 @@ def test_umolkg_from_sigma_theta_when_not_derived(tmp_path):
     assert float(r["DO [umol/kg] 1"]) == pytest.approx(200.0 * 1000 / 1023.0, abs=1e-3)
 
 
+def test_cast_ids_canonical_and_strays_skipped(tmp_path, capsys):
+    src = tmp_path / "Bottle"
+    src.mkdir()
+    make_btl(src / "p45_08_ctd_03.btl", NAMES, [B1])          # Bottle Summary's lower-case name
+    make_btl(src / "P45_08_CTD_03_test.btl", NAMES, [B1])     # a GUI test run's leftover
+    _tool().main(["--input", str(src)])
+    assert "Skipped (not <CRUISE>_CTD_<n>.btl): P45_08_CTD_03_test.btl" in capsys.readouterr().out
+    assert (src / "Pierre_CSV" / "P45_08_CTD_03.csv").exists()
+    with (src / "Pierre_CSV" / "P45_08_bottles_pierre.csv").open(encoding="utf-8") as f:
+        assert {r["cast_id"] for r in csv.DictReader(f)} == {"P45_08_CTD_03"}
+
+
+def test_two_files_for_one_cast_is_an_error(tmp_path):
+    src = tmp_path / "Bottle"
+    src.mkdir()
+    make_btl(src / "P45_08_CTD_03.btl", NAMES, [B1])
+    make_btl(src / "p45_08_ctd_03.btl", NAMES, [B1])
+    if len(list(src.iterdir())) < 2:
+        pytest.skip("case-insensitive file system")
+    with pytest.raises(SystemExit):
+        _tool().main(["--input", str(src)])
+
+
 def test_blank_output_fields():
     psa = ('<InputDir value="C:\\old\\L0" />\n<OutputDir value="C:\\old\\L1" />\n'
            '<NameAppend value="_test" />\n<OutputFile value="P45_06_CTD_01" />\n<CreateFile value="2" />')
