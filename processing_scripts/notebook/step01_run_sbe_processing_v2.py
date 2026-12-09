@@ -71,7 +71,7 @@ PSA_ROOT     = CTD_ROOT / "psa"
 CRUISES_ROOT = CTD_ROOT / "cruises"
 
 # The cruise being processed. 05 = December 2025, 06 = April 2026.
-CRUISE_ID  = "P45_07"
+CRUISE_ID  = "P45_08"
 CRUISE_DIR = CRUISES_ROOT / CRUISE_ID
 
 # --- Product folders for this cruise ----------------------------------------
@@ -1292,6 +1292,27 @@ def prepare_no_space_work_folder(inventory: pd.DataFrame, clean_existing_work_fo
         encoding="utf-8-sig",
     )
 
+    # Blank the File Setup fields (input and output folders, output file, name append) in the WORKING copies.
+    # The command line supplies /i, /o and /f, but a name append saved in the GUI is still added to every output
+    # name (P45_08: "_test" gave <cast>_test.ros, which Bottle Summary never found). The PSAs in psa/ are untouched.
+    from suncat.sbe.psa_fields import blank_output_fields
+    sanitize_records = []
+    for work_psa in sorted(SBE_WORK_PSA_ROOT.glob("*.psa")):
+        text = work_psa.read_bytes().decode("latin-1")   # latin-1 round-trips every byte unchanged
+        new_text, removed = blank_output_fields(text)
+        if removed:
+            work_psa.write_bytes(new_text.encode("latin-1"))
+        sanitize_records.append({"work_psa": work_psa.name,
+                                 **{f"blanked_{k}": v for k, v in removed.items()}})
+        if "NameAppend" in removed:
+            print(f"NOTE: {work_psa.name} had name append {removed['NameAppend']!r}; blanked in the working copy "
+                  f"(psa/ is unchanged, re-save it in the Sea-Bird GUI to clear it there).")
+    pd.DataFrame(sanitize_records).to_csv(
+        OUTPUT_ROOT / "01_psa_sanitize_log.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
+
     records = []
     for _, row in inventory.iterrows():
         cast_id = safe_name(row["cast_id"])
@@ -1937,6 +1958,26 @@ def ensure_profile_datcnv_psa_in_work() -> str:
     if '<CreateFile value="0"' not in patched:
         patched = text                                                         # no CreateFile tag; use as-is
     (SBE_WORK_PSA_ROOT / "01_datcnv.psa").write_text(patched, encoding="utf-8")
+
+    # The fallback must convert the same variables as the bottle PSA, or the casts without an .afm get different
+    # .cnv columns from the rest of the cruise (P45_08: the fallback came from a June 2026 .bak).
+    bottles = PSA_ROOT / "01_datcnv_bottles.psa"
+    if src != bottles and bottles.exists():
+        def _vars(t: str) -> List[str]:
+            return re.findall(r'FullName\s+value="([^"]*)"', t)
+        prof_vars = _vars(text)
+        bot_vars = _vars(bottles.read_text(encoding="utf-8", errors="replace"))
+        if prof_vars != bot_vars:
+            only_b = [v for v in bot_vars if v not in prof_vars]
+            only_p = [v for v in prof_vars if v not in bot_vars]
+            print(f"WARNING: the profile fallback ({src.name}) and 01_datcnv_bottles.psa convert different "
+                  f"variables, so casts without an .afm will have different .cnv columns.")
+            if only_b:
+                print(f"         only in the bottle PSA:  {only_b}")
+            if only_p:
+                print(f"         only in the fallback:    {only_p}")
+            if not only_b and not only_p:
+                print("         same variables, different order.")
     return src.name
 
 
@@ -2272,6 +2313,7 @@ def inspect_psa(psa_path: Path) -> Dict[str, Any]:
         "OutputDir": "",
         "OutputFile": "",
         "AppendOutputFile": "",
+        "NameAppend": "",
         "InputDir": "",
         "warnings": "",
     }
@@ -2294,6 +2336,8 @@ def inspect_psa(psa_path: Path) -> Dict[str, Any]:
         warnings.append("OutputFile is set - /f may be ignored or appended")
     if info["AppendOutputFile"] not in {"", "0"}:
         warnings.append("AppendOutputFile=1 - SBE will append a suffix to the INPUT stem")
+    if info["NameAppend"]:
+        warnings.append(f"NameAppend={info['NameAppend']!r} - added to every output name")
     info["warnings"] = "; ".join(warnings)
     return info
 
@@ -2434,6 +2478,8 @@ for _, file_row in inventory.iterrows():
 
     cast_commands: List[str] = []
     cast_failed = False
+    datcnv_bottle_mode = False        # DatCnv ran with the bottle PSA (cast has an .afm)
+    bottle_datcnv_failed = False      # ... and wrote nothing, so the cast was converted again in profile mode
 
     # ------------------------------------------------------------------
     # A. Linear sequence: DatCnv > Filter > AlignCTD > CellTM > Section(py) > LoopEdit > Derive
@@ -2534,6 +2580,7 @@ for _, file_row in inventory.iterrows():
             candidate = SBE_WORK_PSA_ROOT / chosen
             if candidate.exists():
                 psa_file = candidate
+                datcnv_bottle_mode = cast_has_afm
             elif not cast_has_afm:
                 # Never run bottle-mode DatCnv on a cast with no .afm: it would hang on the missing AFM.
                 raise FileNotFoundError(
@@ -2604,12 +2651,56 @@ for _, file_row in inventory.iterrows():
                 started_at=module_started_at,
             )
 
+            # Bottle-mode DatCnv that writes nothing (P45_08_CTD_09: return code 0, no .cnv, no .ros) must not
+            # cost the cast its profile. Keep the bottle attempt's log, convert again with the profile PSA
+            # (CreateFile=0, never reads the .afm) and let the bottle branch report the missing .ros as a failure.
+            if (
+                module_name == "01_datcnv"
+                and datcnv_bottle_mode
+                and not (return_code == 0 and expected_output is not None)
+                and (SBE_WORK_PSA_ROOT / "01_datcnv.psa").exists()
+            ):
+                bottle_log = log_path.with_name(f"{module_name}_bottle_attempt.log")
+                if log_path.exists():
+                    shutil.copy2(log_path, bottle_log)
+                print(f"{cast_id}: bottle-mode DatCnv wrote no output (return code {return_code}); "
+                      f"its log is kept as {bottle_log.name}. Converting again in profile mode.")
+                bottle_datcnv_failed = True
+                psa_file = SBE_WORK_PSA_ROOT / "01_datcnv.psa"
+                command = build_sbe_command(
+                    exe_path=exe_path,
+                    input_file=current_input,
+                    output_dir=module_output_dir,
+                    output_file=output_file,
+                    psa_file=psa_file,
+                    config_file=config_file if module.get("needs_config", False) else None,
+                    extra_args=module.get("extra_args", []),
+                )
+                cast_commands.append(command_to_text(command))
+                record["command"] = command_to_text(command)
+                record["psa_file"] = str(psa_file)
+                record["bottle_attempt_log"] = str(bottle_log)
+                module_started_at = datetime.now()
+                return_code, stdout, stderr = run_command(
+                    command=command,
+                    log_path=log_path,
+                    working_dir=command_working_dir,
+                    timeout_seconds=MODULE_TIMEOUT_SECONDS,
+                )
+                record["return_code"] = return_code
+                expected_output = find_expected_output(
+                    output_dir=module_output_dir,
+                    output_file=output_file,
+                    started_at=module_started_at,
+                )
+
             if (
                 return_code == 0
                 and expected_output is not None
                 and expected_output.name != output_file
             ):
                 canonical_path = module_output_dir / output_file
+                produced = expected_output
                 try:
                     expected_output.rename(canonical_path)
                     record["output_renamed_from"] = expected_output.name
@@ -2618,9 +2709,28 @@ for _, file_row in inventory.iterrows():
                     record["output_renamed_from"] = (
                         f"FAILED_TO_RENAME:{expected_output.name}:{rename_err}"
                     )
+                # DatCnv writes the bottle file (.ros) and bottle log (.bl) under the .cnv's stem, so a name append
+                # moves them too. Rename them with the .cnv, or Bottle Summary finds no <cast>.ros (P45_08).
+                if module_name == "01_datcnv" and expected_output == canonical_path:
+                    companions = []
+                    for suffix in (".ros", ".bl"):
+                        src = produced.with_suffix(suffix)
+                        dst = canonical_path.with_suffix(suffix)
+                        if src.exists() and src != dst:
+                            try:
+                                if dst.exists():
+                                    dst.unlink()
+                                src.rename(dst)
+                                companions.append(f"{src.name}->{dst.name}")
+                            except OSError as rename_err:
+                                companions.append(f"FAILED_TO_RENAME:{src.name}:{rename_err}")
+                    if companions:
+                        record["companions_renamed"] = "; ".join(companions)
 
             if return_code == 0 and expected_output is not None:
                 record["status"] = "success"
+                if module_name == "01_datcnv" and bottle_datcnv_failed:
+                    record["status"] = "success_profile_only"   # listed with the failed steps at the end
                 record["actual_output_file"] = str(expected_output)
                 current_input = expected_output
                 if module_name == FINAL_LINEAR_MODULE_NAME:
@@ -2998,10 +3108,20 @@ for _, file_row in inventory.iterrows():
 
         if RUN_SBE_COMMANDS:
             if not input_file.exists():
-                # DatCnv produced no .ros for this cast (no bottles fired) - not an error.
-                record["status"] = "skipped_no_ros"
+                # This branch runs only for casts with an .afm, so DatCnv was asked for a .ros. A missing one is a
+                # failure (bottle-mode DatCnv failed, or the .ros went under another name), not "no firings".
+                near = sorted(p.name for p in input_file.parent.glob(f"{cast_id}*.ros"))
+                record["status"] = "failed_no_ros"
+                record["ros_candidates"] = "; ".join(near)
                 processing_records.append(record)
-                print(f"Bottle Summary skipped for {cast_id}: no {input_file.name} (no bottle firings).")
+                if bottle_datcnv_failed:
+                    why = ("bottle-mode DatCnv wrote nothing (the profile was converted instead); "
+                           "see logs/01_datcnv_bottle_attempt.log")
+                elif near:
+                    why = f"found {', '.join(near)} instead (a name append in the DatCnv PSA?)"
+                else:
+                    why = "DatCnv wrote no .ros although the cast has an .afm; check the .afm and the 01_datcnv log"
+                print(f"Bottle Summary FAILED for {cast_id}: no {input_file.name}. {why}.")
                 continue
 
             print(f"Running {module_name} for {cast_id}")
@@ -3068,7 +3188,8 @@ if not deliverables_log.empty:
 
 if RUN_SBE_COMMANDS:
     failed_steps = processing_log[
-        processing_log["status"].isin(["failed_or_output_missing", "skipped_missing_ascii_input"])
+        processing_log["status"].isin(["failed_or_output_missing", "skipped_missing_ascii_input",
+                                       "failed_no_ros", "success_profile_only"])
     ].copy()
     if failed_steps.empty:
         print("SBE processing completed with no failed module records.")
@@ -3111,8 +3232,16 @@ if APPLY_BOTTLES:
             ("L2_btl_summary", L2_BOTTLE, ".btl"),  # bottle summary
         ]
 
+# Bottle products are expected only from casts with an .afm; a profile-only cast has no .ros to summarise.
+_afm_casts = set()
+if "work_inventory" in globals() and "work_afm_file" in work_inventory.columns:
+    _has_afm = work_inventory["work_afm_file"].fillna("").astype(str).str.strip() != ""
+    _afm_casts = set(work_inventory.loc[_has_afm, "cast_id"].map(safe_name))
+
 for cast_id in inventory["cast_id"].map(safe_name).tolist():
     for product_name, product_folder, product_suffix in expected_products:
+        if product_name in ("L1_ros_bottle", "L2_btl_summary") and cast_id not in _afm_casts:
+            continue
         expected_path = product_folder / f"{cast_id}{product_suffix}"
         deliverable_index_records.append({
             "cast_id": cast_id,

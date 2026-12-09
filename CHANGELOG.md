@@ -19,8 +19,15 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 - step08 counts the daylight-rule NPQ bins on casts without a PAR channel too.
 - `cruises/_EXAMPLE` runs the whole path after step01 (Derived files, bin-type headers, `suna_calibration.json`,
   `stations.csv`), checked by `tests/test_example_cruise.py`; `station_coords.csv` retired for `stations.csv`.
+- step01 blanks the input and output folders, output file and name append in its working PSA copies (a bottle PSA
+  saved with name append `_test` gave `<cast>_test.ros` on P45_08, so no cast got a `.btl`); renames DatCnv's `.ros`
+  and `.bl` with its `.cnv`; converts a cast again in profile mode when bottle-mode DatCnv writes nothing; reports a
+  missing `.ros` on a cast with an `.afm` as a failure (it had read "no bottle firings"); warns when the no-`.afm`
+  profile PSA converts different variables from the bottle PSA. `fix_psa_output_paths.py` retired.
 
 ### Added
+- `tools/export_btl_pierre.py` and `suncat.btl`: `.btl` files to Pierre's bottle template with the full statistics;
+  Sea-Bird's derived values where Bottle Summary wrote them, its formulas otherwise, every source stated.
 - step02b (SUNA response time and the lag-aware bottle test), SUNA step04 (clock lag), step08 (L3 gridding).
 - Per-bin down/up nitrate check in step08 (`nitrate_updown_uM`, `nitrate_hyst_flag`).
 - SUNA spectral QC: surface breaks inside the CTD's wet interval, out-of-water windows per cast.
