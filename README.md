@@ -168,8 +168,9 @@ run command or a notebook default cannot change them silently:
 **Before the first run**
 
 - [ ] The PSAs in `psa/` (local, rebuilt in the Sea-Bird GUI): `01_datcnv`, `05_filter`, `02_alignctd`, `04_celltm`,
-      `06a_loopedit_percentmean` (and `06b`), `07_derive`, `08b_binavg_1m_down`, `08d_binavg_1s_full`; each with
-      blank input and output directories and name append (`fix_psa_output_paths.py`). The bottle PSA is generated.
+      `06a_loopedit_percentmean` (and `06b`), `07_derive`, `08b_binavg_1m_down`, `08d_binavg_1s_full`. step01 blanks
+      their input and output directories, output file and name append in its working copies (`01_psa_sanitize_log.csv`),
+      so a PSA saved after a test run in the GUI cannot rename the outputs. The bottle PSA is generated.
 - [ ] `19-8460.xmlcon` and `SNA2503C.cal` in `metadata/calibration/` (or the cruise's `Instrument_Calibration_Files/`).
 - [ ] For bottle mode, each `.afm` beside its `.hex` with the same name, and `APPLY_BOTTLES` set for the cruise.
 - [ ] `suna_cast_map.csv` filled, and the bottle and chlorophyll tables in the template's columns.
@@ -329,8 +330,9 @@ instruments:
 | `tools/migrate_layout.py` | Moves a cruise between the data-level layouts, checked file by file |
 | `build_bottle_nitrate_table.py` | Bottle mode: `.btl` firings to `<CRUISE>_bottle_ctd.csv`, joined to lab nitrate by cast and Niskin |
 | `build_bottle_table.py` | Without `.btl`: pairs bottles to casts by time, carries hand flags, reports the CTD's stops against the sheet depths |
+| `tools/export_btl_pierre.py <CRUISE>` | `.btl` files to Pierre's 26-column bottle template, the full statistics, and notes on every blank or derived column |
 | `combine_readable_profiles.py` | Stacks step04's readable tables into one cruise table |
-| `cnv_to_csv.py`, `verify_reproducibility.py`, `fix_psa_output_paths.py`, `step03_run_report.py` | `.cnv` to CSV; compare two step01 runs; blank PSA output paths; a readable step03 report |
+| `cnv_to_csv.py`, `verify_reproducibility.py`, `step03_run_report.py` | `.cnv` to CSV; compare two step01 runs; a readable step03 report |
 
 ---
 
