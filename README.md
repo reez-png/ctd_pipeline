@@ -196,7 +196,10 @@ DatCnv -> Filter -> Align CTD -> Cell Thermal Mass -> Section (Python) -> Loop E
   near the surface (`suncat.section.final_descent_start`): walking back from the deepest scan, pauses, a bottom
   stall, heave and mid-water loops do not stop it; only the soak or dip before the package came back near the
   surface does. The rule it replaces stopped at the first pause, or fell back to the 8 dbar crossing after a
-  bottom stall. `tools/section_onset_dryrun.py <CRUISE> [--plot]` prints both starts for every cast, reading only.
+  bottom stall. The shallow-cast floor (Leah, Oct 2026) now only reports a cast under 35 dbar whose start is deeper
+  than 5 dbar: it used to start at the record's first 5 dbar crossing, which on casts with a soak lies before the
+  soak (P45_07 casts 24 to 26). `tools/section_onset_dryrun.py <CRUISE> [--plot]` prints both starts for every cast,
+  reading only.
 - **Loop Edit**: percent of mean speed (3 s window, 20%), minimum velocity 0.10 m/s.
 - **Bin Average**: 1 dbar pressure bins, down-cast only (science), and 1 s bins over the full cast (SUNA merge).
 
@@ -316,7 +319,7 @@ What the cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/V
 - **Until Dec 2026, Section cut the top of many down-casts.** Its start stopped at the first pause in the descent
   or, after a stall at the bottom, fell back to the 8 dbar crossing: 9 of P45_06's 11 casts, 14 of P45_07's 31 and
   4 of P45_08's 10 started at about 8 dbar, P45_07 cast 06 at 114.7 of 130.5 dbar and P45_08 cast 01 at 72.8 of
-  88.7. Everything built on Section (Loop Edit, Derive, the 1 s and 1 m down-cast files, step07's chlorophyll
+  88.7, and the shallow casts P45_07 24 to 26 from the first 5 dbar crossing, before their soak. Everything built on Section (Loop Edit, Derive, the 1 s and 1 m down-cast files, step07's chlorophyll
   matches, step08's grid, the figures) lacks those depths until step01 is rerun with the new rule. P45_07's three
   near-surface bottles with no SUNA frame within 2 m (casts 02, 07 and 23) are on casts that start at 8 dbar. The
   SUNA timing and calibration results above read the full CTD record and are not affected.
