@@ -85,3 +85,14 @@ def test_guards():
     p[300:305] = np.nan                                              # a gap inside the descent
     start, info = final_descent_start(p, FS)
     assert np.isfinite(info["p_start"]) and p[start] < 1.6
+
+
+def test_shallow_cast_with_a_soak_starts_after_the_soak_not_at_the_first_5_dbar_crossing():
+    # P45_07 casts 24 to 26: 21 to 34 m deep, soak near 11 m. The old floor started at the first 5 dbar crossing,
+    # on the way down to the soak; the new start is the near-surface turn after it.
+    p = cast(seg(-0.1, -0.1, 20), seg(0, 11, 20), seg(11, 11, 60), seg(11, 1, 20), seg(1, 1, 5),
+             seg(1, 30, 60), seg(30, 0, 60))
+    start, info = final_descent_start(p, FS)
+    assert p[start] < 1.6 and start > int((20 + 20 + 60) * FS)
+    imax = int(np.argmax(p)); first5 = int(np.where(p[:imax + 1] >= 5.0)[0][0])
+    assert first5 < int((20 + 20) * FS)                                # the old floor's start: before the soak

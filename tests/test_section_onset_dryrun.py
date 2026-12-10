@@ -39,10 +39,16 @@ def test_dryrun_reports_old_and_new_starts(tmp_path):
     p2 = np.concatenate([_seg(-0.1, -0.1, 30), _seg(0, 8, 20), _seg(8, 8, 60), _seg(8, 1, 15), _seg(1, 1, 10),
                          _seg(1, 100, 200), _seg(100, 100, 40), _seg(100, 0, 220)])
     p2 = p2 + rng.normal(0, .03, p2.size)
+    # cast 03: shallow (30 m) with a soak at 11 m: the old floor started before the soak
+    p3 = np.concatenate([_seg(-0.1, -0.1, 20), _seg(0, 11, 20), _seg(11, 11, 60), _seg(11, 1, 20), _seg(1, 1, 5),
+                         _seg(1, 30, 60), _seg(30, 0, 60)])
+    p3 = p3 + rng.normal(0, .01, p3.size)
     cdir = tmp_path / "cruises" / "ZZ_01"
-    for cast, p in (("ZZ_01_CTD_01", p1), ("ZZ_01_CTD_02", p2)):
+    old3 = int(np.where(p3[:int(np.argmax(p3)) + 1] >= 5.0)[0][0])
+    for cast, p, old in (("ZZ_01_CTD_01", p1, None), ("ZZ_01_CTD_02", p2, None), ("ZZ_01_CTD_03", p3, old3)):
         _write(cdir / "L1" / "CTD" / "Cell_tm" / f"{cast}_ctm.cnv", p)
-        _write(cdir / "L1" / "CTD" / "Section" / f"{cast.lower()}_sec.cnv", p[legacy_descent_onset(p, FS):])
+        o = min(legacy_descent_onset(p, FS), old) if old is not None else legacy_descent_onset(p, FS)
+        _write(cdir / "L1" / "CTD" / "Section" / f"{cast.lower()}_sec.cnv", p[o:])
     before = {f: f.read_bytes() for f in cdir.rglob("*.cnv")}
     env = dict(os.environ, CTD_PIPELINE_ROOT=str(tmp_path), SUNCAT_CTD_ROOT=str(tmp_path))
     r = subprocess.run([sys.executable, str(REPO / "tools" / "section_onset_dryrun.py"), "ZZ_01"],
@@ -53,6 +59,8 @@ def test_dryrun_reports_old_and_new_starts(tmp_path):
     assert T.loc["ZZ_01_CTD_01", "old"] > 60 and T.loc["ZZ_01_CTD_01", "new"] < 1.6
     assert 7.5 < T.loc["ZZ_01_CTD_02", "old"] < 8.0 and T.loc["ZZ_01_CTD_02", "new"] < 1.6
     assert (T["now"] - T["old"]).abs().max() < 0.05                  # the old rule reproduces the Section files
-    assert T["note"].isna().all() or (T["note"].fillna("") == "").all()
-    assert "2 of 2 casts start at least 0.5 dbar shallower" in r.stdout
+    assert (T["note"].fillna("") == "").all() and (T["floor"].fillna("") == "").all()
+    assert 4.9 < T.loc["ZZ_01_CTD_03", "old"] < 5.3 and T.loc["ZZ_01_CTD_03", "new"] < 1.6
+    assert T.loc["ZZ_01_CTD_03", "new_scan"] > T.loc["ZZ_01_CTD_03", "old_scan"] + 60 * FS   # after the soak
+    assert "3 of 3 casts start at least 0.5 dbar shallower" in r.stdout
     assert {f: f.read_bytes() for f in cdir.rglob("*.cnv")} == before   # reads only

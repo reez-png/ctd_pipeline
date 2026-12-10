@@ -154,12 +154,17 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   The old start walked back from the deepest scan while the package kept descending and, if that covered under
   5 s or 10 dbar, fell back to the 8 dbar crossing. Per cast (L1/CTD/Section against the full record): P45_06 9 of
   11 casts start at 7.9 to 8.0 dbar (the other two at 1.7 and 1.9); P45_07 14 of 31 at 7.8 to 8.0, three shallow
-  casts at the 5 dbar floor, cast 06 at 114.7 of 130.5 dbar, the rest at 1.2 to 1.9; P45_08 4 of 10 at 7.8 to
+  casts (24 to 26) at the 5 dbar floor, which took the record's first 5 dbar crossing, on the way down to the soak,
+  so their sections held the soak and the return (Loop Edit flagged 75 to 84% of their down-cast scans), cast 06 at
+  114.7 of 130.5 dbar, the rest at 1.2 to 1.9; P45_08 4 of 10 at 7.8 to
   8.0, cast 01 at 72.8 of 88.7, the rest at 0.7 to 1.2. The starts near 1 dbar show the package does descend from
   near the surface, so the cut depths are lost good data. P45_07's three near-surface bottles with no SUNA frame
   within 2 m (4.91, 4.31 and 4.49 m) are on casts 02, 07 and 23, all starting at 8 dbar. The new start
   (`suncat.section.final_descent_start`) is tested on planted casts with a soak and return, a mid-descent pause,
-  a bottom stall, heave, a mid-water loop, no soak, a soak with no return and a shallow cast.
+  a bottom stall, heave, a mid-water loop, no soak, a soak with no return and a shallow cast with a soak. The dry run
+  (`tools/section_onset_dryrun.py`) reproduces every current Section start with the old rule (52 casts, P45_06 to
+  P45_08); the casts that started near 8 dbar or mid-water start at 0.6 to 4.6 dbar with the new rule; P45_06 cast 05 descended to 64 dbar, came back
+  near the surface and descended again, and its section is the second descent.
 - **Onboard nitrate, not re-derived.** The onboard nitrate was computed with `SNA2503E.cal`, which is not in hand.
   The bottle correction absorbs the mean temperature and salinity bias, so the corrected product is usable, but a
   Sakamoto TCSS re-derivation is deferred until that file is retrieved.
