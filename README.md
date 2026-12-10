@@ -219,7 +219,8 @@ interchangeable); the Section writer keeps the `.cnv` CRLF line endings byte for
   (`pressure_db_clock`, `leg_clock`). Every analysis of the profiles reads the corrected set
   (`suncat.nitrate.colocation.clock_view`), so a clock error cannot pass for sensor behaviour.
 - **step04_suna_time_lag.** The SUNA-to-CTD lag by three methods, with confidence intervals, a drift test, and an
-  independent check from water entry and exit.
+  independent check from water entry and exit. The CTD's times are the SBE 19plus's own clock, not the PC's
+  or GPS's, so a SUNA set from the PC can still be seconds off (P45_08: 6.5 s).
 - **step02b.** The SUNA's response time per cast from the disagreement between down- and up-cast (no bottles),
   then whether lag-corrected profiles match the bottles well enough to calibrate from them.
 - **step02c and tools/diagnose_suna_lag.py.** How much of the down/up mismatch the clock explains (as logged against
@@ -270,13 +271,13 @@ difference (step00d), and soak against no-soak near-surface quality (step00e, `s
 |---|---|---|---|
 | SUNA Stage 3 (`N_QC = (N - a0) / a1`) | fit: a1 0.886, a0 -0.59 (27 bottles) | adopted (Dec 2026): a1 0.880, a0 -0.04 (the homogeneous-layer fit below) | bottles not back; onboard values stated as provisional |
 | Chlorophyll (`.cnv value = offset + gain x chl-a`) | gain 1.123, offset -0.002, R2 0.67, n 15 | gain 0.515, offset +0.189, R2 0.95, n 18 | not yet |
-| SUNA clock offset (added to SUNA time) | -5 s (assumed) | -16 s (water entry) | none set (synchronised; see below) |
+| SUNA clock offset (added to SUNA time) | -5 s (assumed) | -16 s (water entry) | -6.5 s (water entry; see below) |
 | SUNA homogeneous-layer fit on clock-corrected depths (Dec 2026) | a1 0.854, a0 -0.65, R2 0.966, 14 bottles (as logged: 0.862, -0.52, 13) | a1 0.880 (95% CI 0.821 to 0.939), a0 -0.04, R2 0.978, 24 bottles (as logged: 6) | |
-| SUNA response time tau, median over casts (step02b, clock-corrected) | 7.2 s (90% interval 2.6 to 10.4) | 5.9 s (4.5 to 8.7) | not yet |
-| 2 dbar bins with down and up more than 2 uM apart, as logged to clock-corrected (step02c, onboard scale) | 36% to 21% | 69% to 36% | 32% (no offset) |
-| Gridded 1 dbar bins with down and up more than 2 uM apart (step08, calibrated) | 30% (not rerun Dec 2026) | 42% (41.5% under the old 0.89 gain: those frames already carried the clock) | |
+| SUNA response time tau, median over casts (step02b, clock-corrected) | 7.2 s (90% interval 2.6 to 10.4) | 5.9 s (4.5 to 8.7) | 4.9 s (1.5 to 7.4) over 10 casts; 6.5 s on the 6 with a nitracline |
+| 2 dbar bins with down and up more than 2 uM apart, as logged to clock-corrected (step02c, onboard scale) | 36% to 21% | 69% to 36% | 32% to 18% |
+| Gridded 1 dbar bins with down and up more than 2 uM apart (step08, calibrated) | 30% (not rerun Dec 2026) | 42% (41.5% under the old 0.89 gain: those frames already carried the clock) | not gridded (no bottles) |
 
-What the two cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/VALIDATION.md):
+What the cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/VALIDATION.md):
 
 - **Most of P45_07's down/up mismatch was the SUNA clock, not the sensor** (Dec 2026, clock-first rerun). With the
   16 s clock error corrected, |down - up| at the 49 bottle depths with both legs fell from a median 9.16 to 1.52 uM
@@ -285,10 +286,10 @@ What the two cruises showed, each with its evidence in [`docs/VALIDATION.md`](do
   from 69% to 36%, and the casts' median mismatch in stratified bins from 10.5 to 4.7 uM, lower on 26 of 28 casts (exact
   sign test p = 3e-6). P45_06, with a smaller and only assumed offset (-5 s), moves the same way: 36% to 21% of
   bins, lower on 7 of 8 casts (p = 0.07), and |down - up| at its bottles 1.04 to 0.72 uM (smaller at 18 of 23,
-  larger at 4; sign test p = 0.004). The earlier reading of the mismatch as water held in the vertically mounted SUNA's optical path
+  larger at 4; sign test p = 0.004). P45_08 (-6.5 s): 32% to 18%, lower on 5 of 5 casts (p = 0.06). The earlier reading of the mismatch as water held in the vertically mounted SUNA's optical path
   rested on uncorrected times and is withdrawn.
 - **What remains is a short response, slow on a few casts.** After the clock, a first-order response with a median
-  tau of 5.9 s (IQR 3.0 to 9.7 s, 31 casts) removes 84% of the down/up misfit (step02b; P45_06: 7.2 s, 74%). Four casts are slow (01, 09,
+  tau of 5.9 s (IQR 3.0 to 9.7 s, 31 casts) removes 84% of the down/up misfit (step02b; P45_06: 7.2 s, 74%; P45_08: 6.5 s on its 6 casts with a nitracline, none slow). Four P45_07 casts are slow (01, 09,
   10, 14: 20 to 47 s); slow casts went with deep casts and long time out of the water before the cast (Spearman rho
   +0.66 with idle time, +0.51 with depth held fixed), and the slowness lasts through the cast, so it is not a
   transient at immersion. Observational: the cause is not identified. A 6 s response is enough to keep a third of
@@ -298,7 +299,8 @@ What the two cruises showed, each with its evidence in [`docs/VALIDATION.md`](do
   metre travelled, what remounting could change) shortens with lowering speed; a sensor's own time constant does not.
   P45_07's casts were lowered at 0.41 to 0.67 m/s, and without the four slow casts at 0.52 to 0.67 m/s; over that
   range the test cannot tell the two apart (slope of log tau on log speed -3.5, 95% CI -7.5 to +0.4, where 0 is a
-  time constant and -1 flushing; P45_06, 0.35 to 0.57 m/s: -1.9, -8.7 to +4.8). All cruises so far used the same
+  time constant and -1 flushing; P45_06, 0.35 to 0.57 m/s: -1.9, -8.7 to +4.8; P45_08, 0.47 to 0.55 m/s: +0.1,
+  -9.2 to +9.4). All cruises so far used the same
   mounting. What the clock-first rerun does show is that the case for remounting, the 16 uM up/down split, was
   mostly the clock. A direct test needs casts lowered at
   clearly different speeds at one station, or with the other orientation.
@@ -309,14 +311,21 @@ What the two cruises showed, each with its evidence in [`docs/VALIDATION.md`](do
   them among the slow casts (P45_07 14, P45_06 07): an observation, not yet a cause.
 - **The SUNA's field gain (0.85 to 0.89) disagrees with its factory saltwater check (1.00).** Open.
 - **P45_08's SUNA ran a different onboard calibration file** (`SNA2503H.cal`), so P45_07's calibration cannot be
-  carried over: P45_08 needs its own bottles. Its clock was synchronised before the cruise, yet the SUNA stamps
-  water entry +6.7 s (95% CI +2.0 to +13.1 s) and exit +11.4 s (+6.4 to +12.8 s) after the CTD over 10 casts, with
-  no drift (-0.05 s/h, p = 0.47), and the total delay (clock plus response, step04's collapse) is 12.0 s (9.5 to
-  18.8 s), about twice the 6 to 7 s response of the other cruises. A few seconds of clock may remain (for example the CTD stamped
-  with GPS time and the PC not); no offset is set until the `.hdr` times say which. As logged, P45_08's legs sit as
-  far apart as P45_07's after its correction (32% against 36% of bins; 5.0 against 4.8 m; 10 casts, other
-  stations): consistent with the clock having been most of P45_07's mismatch, not a test of it. One SUNA file logged continuously for 41.6 h across
-  casts 05 to 08.
+  carried over: P45_08 needs its own bottles (stated meanwhile as the onboard values, provisional). One SUNA file
+  logged continuously for 41.6 h across casts 05 to 08.
+- **P45_08's SUNA clock was 6.5 s ahead of the CTD despite the sync.** The CTD's times come from the SBE 19plus's
+  own clock (`start_time ... [Instrument's time stamp, header]`), so setting the SUNA from the PC did not set it to the
+  CTD. The SUNA stamps water entry +6.7 s (95% CI +2.0 to +13.1 s) and exit +11.4 s (+6.4 to +12.8 s) after the CTD
+  over 10 casts, with no drift (-0.05 s/h, p = 0.47); a 6.5 s delay lowers the down/up misfit on 7 of 7 fitted casts
+  (12 to 25%, exact sign test p = 0.016); a joint fit of delay and response gives +8.6 s (90% interval 7.7 to
+  11.1 s), but puts tau at 0 on 5 of 7 casts, where only the sum (11.1 s) is reliable. The offset is -6.5 s, from water
+  entry; were the true clock 8.6 s, the difference would sit in tau, about 1 m at 0.5 m/s. With it, tau on the six
+  casts with a nitracline is 6.0 to 6.5 s (step02b, diagnose), as on P45_06 and P45_07, and the 29 s cast 03 is no
+  longer slow. The remedy is procedural: set the SUNA and the SBE 19plus from the same PC in one session, and record
+  both clocks against GPS before and after each cruise.
+- **P45_08's Loop Edit keeps few down-cast scans**: of 143 down-cast frames on cast 01, 37 sit on scans Loop Edit
+  kept, and casts 04 to 06 keep 6 to 21, so step03-based fits there rest mostly on the up-casts. To be checked in
+  step01's Loop Edit stage.
 - **P45_06's bottle depths are targets**; the homogeneous-layer check shows that does not move its calibration.
 - **The ECO's chlorophyll gain differs 2.2-fold between cruises**, and P45_06's upper-layer bottles read low
   against its deeper ones; the `.xmlcon` lacks the ECO's Legacy coefficients. P45_07 lost the ECO entirely from
