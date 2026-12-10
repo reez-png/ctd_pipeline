@@ -42,7 +42,8 @@ Both cruises used the same instruments under the same `19-8460.xmlcon` (`docs/PR
 |---|---|---|
 | Calibration mode (`metadata/suna_calibration.json`) | fit, from this cruise's bottles | adopted |
 | a1 (gain), a0 (offset) | 0.886, -0.59 uM (27 bottles; S2 20 m flagged) | 0.89, -0.39 uM |
-| Homogeneous-layer fit (bottles where down- and up-cast agree within 2 uM) | 0.862, -0.52 (13 bottles, 4 above 2 uM) | 0.891, -0.40 without cast 15 (5 bottles); 0.957, -0.53 with it |
+| Homogeneous-layer fit (bottles where down- and up-cast agree within 2 uM) | 0.862, -0.52 (13 bottles, 4 above 2 uM) | 0.891, -0.40 without cast 15 (5 bottles); 0.957, -0.53 with it (depths as logged) |
+| The same fit on clock-corrected depths (Dec 2026) | to be rerun | 0.880 (95% CI 0.821 to 0.939), -0.04 (-0.55 to +0.47), R2 0.978 (24 bottles, 13 above 2 uM; leave-one-out gain 0.869 to 0.915) |
 | step02b (lag-aware) | down-cast fit 0.839 | 52 bottles: lag-free 0.878 (95% CI 0.814 to 0.941), lag-corrected 0.908 (0.843 to 0.974) |
 | Bottle depths | sample-sheet targets (fired on the move, no `.afm`) | fired depths from the `.afm` firing record |
 | Flagged bottles | S2 20 m | cast 30, 79 m (probably water from about 30 m) |
@@ -99,9 +100,14 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   does not move the calibration measurably; it adds scatter at the nitracline. A few near-surface samples may come
   from a separate hand-deployed Niskin; the mixed-layer bottles all read 0 to 0.07 uM, so that changes no
   comparison there.
-- **P45_07's gain rests on few homogeneous bottles.** Its up-casts read up to 16 uM above its down-casts in the
-  nitracline (probably water held in the optical path: the SUNA was mounted vertically), so only 6 of its 61
-  bottles pass the homogeneous-layer test, and only 2 of those are above 2 uM: cast 08 and cast 15, both near
+- **P45_07's homogeneous-layer test was run on the clock error (corrected Dec 2026).** On the logged times its
+  up-casts read up to 16 uM above its down-casts in the nitracline, which was read as water held in the optical
+  path. With the 16 s clock error corrected (step02_suna_colocation's clock-corrected columns), |down - up| at the
+  49 bottle depths with both legs fell from a median 9.16 to 1.52 uM (smaller at 48 of 49), and 24 bottles pass the
+  test (13 above 2 uM): gain 0.880 (95% CI 0.821 to 0.939), offset -0.04 (-0.55 to +0.47). Both include the stated
+  0.89 / -0.39; the corrected nitrate differs by 0.4 uM near 0 and 0.2 uM at 15 uM. Whether to state the new fit is
+  open (Pierre). The rest of this paragraph describes the fit on the logged times. Only 6 of its 61
+  bottles passed the homogeneous-layer test then, and only 2 of those are above 2 uM: cast 08 and cast 15, both near
   16 uM, which alone imply gains of 0.89 and 1.03. The stated 0.89 / -0.39 is that fit without cast 15 (5 bottles);
   with it the fit is 0.957 / -0.53. The 0.89 is supported instead by step02b's fits to 52 bottles (lag-free 0.878,
   95% CI 0.814 to 0.941; lag-corrected 0.908, 0.843 to 0.974; down-cast only 0.837, 0.764 to 0.909) and by P45_06
