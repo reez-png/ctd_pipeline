@@ -196,7 +196,9 @@ DatCnv -> Filter -> Align CTD -> Cell Thermal Mass -> Section (Python) -> Loop E
   near the surface (`suncat.section.final_descent_start`): walking back from the deepest scan, pauses, a bottom
   stall, heave and mid-water loops do not stop it; only the soak or dip before the package came back near the
   surface does. The rule it replaces stopped at the first pause, or fell back to the 8 dbar crossing after a
-  bottom stall. The shallow-cast floor (Leah, Oct 2026) now only reports a cast under 35 dbar whose start is deeper
+  bottom stall. After a step01 rerun, `tools/compare_products.py` checks what moved and
+  `tools/near_surface_legs_check.py` whether the regained depths agree down against up as well as deeper ones.
+  The shallow-cast floor (Leah, Oct 2026) now only reports a cast under 35 dbar whose start is deeper
   than 5 dbar: it used to start at the record's first 5 dbar crossing, which on casts with a soak lies before the
   soak (P45_07 casts 24 to 26). `tools/section_onset_dryrun.py <CRUISE> [--plot]` prints both starts for every cast,
   reading only.

@@ -5,6 +5,13 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 
 ## [Unreleased] - Nov 2026
 
+### Added
+- `tools/compare_products.py BEFORE AFTER`: a cruise's L1 to L3 products before and after a reprocessing, rows
+  matched on a key (scan, time, or pressure for bin files), reporting rows added, removed and moved per file and
+  folder. `tools/near_surface_legs_check.py CRUISE`: down against up per 1 dbar bin in the top 2 dbar, the depths
+  the Dec 2026 Section change regained, and a reference band below, with a sign test across casts.
+  Tests: tests/test_reprocess_tools.py.
+
 ### Changed
 - Section (step01) starts each cast at the final descent from near the surface (`suncat.section.final_descent_start`).
   The old start stopped at the first pause in the descent or fell back to the 8 dbar crossing after a bottom stall,
