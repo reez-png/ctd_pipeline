@@ -192,7 +192,11 @@ DatCnv -> Filter -> Align CTD -> Cell Thermal Mass -> Section (Python) -> Loop E
 - **Align CTD**: temperature +0.5 s, conductivity 0 s, SBE 43 oxygen +5 s (provisional until Winkler data).
 - **Cell Thermal Mass**: alpha 0.03, 1/beta 7.0 (Sea-Bird defaults; an open decision).
 - **Section**, a Python step: removes the surface soak and the equilibration dip before Loop Edit, whose
-  running-maximum-pressure rule the dip would otherwise poison (`suncat.section.descent_start`).
+  running-maximum-pressure rule the dip would otherwise poison. Since Dec 2026 it starts at the final descent from
+  near the surface (`suncat.section.final_descent_start`): walking back from the deepest scan, pauses, a bottom
+  stall, heave and mid-water loops do not stop it; only the soak or dip before the package came back near the
+  surface does. The rule it replaces stopped at the first pause, or fell back to the 8 dbar crossing after a
+  bottom stall. `tools/section_onset_dryrun.py <CRUISE> [--plot]` prints both starts for every cast, reading only.
 - **Loop Edit**: percent of mean speed (3 s window, 20%), minimum velocity 0.10 m/s.
 - **Bin Average**: 1 dbar pressure bins, down-cast only (science), and 1 s bins over the full cast (SUNA merge).
 
@@ -309,6 +313,13 @@ What the cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/V
   sitting above the CTD's pressure sensor; to be measured on the rosette.
 - **Three casts surfaced mid-cast** (151 to 202 s above 0.5 dbar; P45_07 casts 14 and 20, P45_06 cast 07), two of
   them among the slow casts (P45_07 14, P45_06 07): an observation, not yet a cause.
+- **Until Dec 2026, Section cut the top of many down-casts.** Its start stopped at the first pause in the descent
+  or, after a stall at the bottom, fell back to the 8 dbar crossing: 9 of P45_06's 11 casts, 14 of P45_07's 31 and
+  4 of P45_08's 10 started at about 8 dbar, P45_07 cast 06 at 114.7 of 130.5 dbar and P45_08 cast 01 at 72.8 of
+  88.7. Everything built on Section (Loop Edit, Derive, the 1 s and 1 m down-cast files, step07's chlorophyll
+  matches, step08's grid, the figures) lacks those depths until step01 is rerun with the new rule. P45_07's three
+  near-surface bottles with no SUNA frame within 2 m (casts 02, 07 and 23) are on casts that start at 8 dbar. The
+  SUNA timing and calibration results above read the full CTD record and are not affected.
 - **The SUNA's field gain (0.85 to 0.89) disagrees with its factory saltwater check (1.00).** Open.
 - **P45_08's SUNA ran a different onboard calibration file** (`SNA2503H.cal`), so P45_07's calibration cannot be
   carried over: P45_08 needs its own bottles (stated meanwhile as the onboard values, provisional). One SUNA file

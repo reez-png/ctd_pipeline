@@ -32,11 +32,12 @@ import pandas as pd
 from suncat.calc.salinity import C_STD, sal78, practical_salinity
 from suncat.calc.thermo import potential_temperature
 from suncat.calc.depth import pressure_to_depth
-from suncat.section import descent_start
+from suncat.section import descent_start, final_descent_start
 
 _FS_DEFAULT = 24.0
 _SOAK_MIN_DROP_DB = 0.10
 _SURF_SKIP_DB = 8.0
+_CNV_NUM = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")   # a value can fill its field and touch the next
 
 _NAME_RE = re.compile(r"#\s*name\s+(\d+)\s*=\s*([^:]+?)\s*[:=]", re.I)
 
@@ -111,24 +112,11 @@ def read_cnv(path) -> Tuple[List[str], np.ndarray]:
 # Descent onset + sectioning (soak + equilibration dip removal)
 # --------------------------------------------------------------------------- #
 def descent_onset(pressure, fs: float = _FS_DEFAULT) -> int:
-    """Index of the last near-surface scan before the single continuous descent.
+    """First scan of the final descent from near the surface: suncat.section.final_descent_start, as step01's
+    Section uses since Dec 2026 (the old walk-back with its 8 dbar fallback is suncat.section.legacy_descent_onset)."""
+    return final_descent_start(pressure, fs)[0]
 
-    The core walk-back is suncat.section.descent_start; this adds the near-bottom degenerate
-    fallback (fall back to the surface crossing when the detected descent is too short or shallow).
-    Verified byte-identical to the previous inline implementation across 600+ profiles."""
-    p = np.asarray(pressure, float)
-    if p.size == 0 or np.isnan(p).all():
-        return 0
-    imax = int(np.nanargmax(p))
-    win = max(int(round(fs)), 1)
-    if imax < win + 1:
-        return 0
-    start, _ = descent_start(p, win, _SOAK_MIN_DROP_DB)
-    span_db = (p[imax] - p[start]) if imax > start else 0.0
-    if (imax - start) < int(5 * fs) or span_db < 10.0:
-        below = np.where(p[:imax + 1] < _SURF_SKIP_DB)[0]
-        start = int(below[-1]) if below.size else 0
-    return start
+
 def section_cnv(input_cnv, output_cnv) -> Dict[str, object]:
     """Write a sectioned copy of an SBE .cnv: keep [descent onset : end], dropping the
     leading soak + equilibration dip. Byte-faithful (CRLF preserved); only '# nvalues'
@@ -160,7 +148,7 @@ def section_cnv(input_cnv, output_cnv) -> Dict[str, object]:
 
     pressure = np.full(n_in, np.nan)
     for k, ln in enumerate(data_rows):
-        parts = ln.decode("latin-1", "replace").split()
+        parts = _CNV_NUM.findall(ln.decode("latin-1", "replace"))   # numbers, not whitespace (fixed-width fields)
         if pcol < len(parts):
             try:
                 pressure[k] = float(parts[pcol])
