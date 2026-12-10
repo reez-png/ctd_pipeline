@@ -143,8 +143,9 @@ python tools/run_notebook.py processing_scripts/notebook/step08_grid_l3.ipynb --
 | 1 | `step01_run_sbe_processing_v2.py` (PyCharm; dry run first) | L1/CTD stages, L3/CTD/CTD_1m_down, L2/CTD/Bottle | |
 | 2 | `suna/step00_suna_inventory`, `suna/step01_suna_spectral_qc` | L1/SUNA flags | |
 | 3 | `step02_merge_ctd_suna`, `suna/step02_suna_colocation` | L2/SUNA | |
-| 4 | `suna/step04_suna_time_lag` | a proposed clock offset | if the SUNA clock is off: `tools/set_suna_time_offset.py`, rerun row 3 |
-| 5 | `suna/step02b_suna_response_correction` | response time per cast, bottle test | `tools/set_suna_slow_casts.py` |
+| 4 | `suna/step04_suna_time_lag` | the clock offset (water entry), with its interval | if the SUNA clock is off: `tools/set_suna_time_offset.py`, then rerun row 3 (both notebooks) before anything below |
+| 5 | `suna/step02b_suna_response_correction`, then `tools/diagnose_suna_lag.py <CRUISE>` | response time per cast, its kind (time or flushing), bottle test | `tools/set_suna_slow_casts.py` |
+| 5b | `suna/step02c_cruise_hysteresis_comparison` | down/up mismatch as logged against clock-corrected, per cruise | |
 | 6 | `build_bottle_nitrate_table.py` (with `.btl`) or `build_bottle_table.py` (without) | `metadata/bottle_nitrate/` | |
 | 7 | `suna/step03_suna_bottle_calibration` | homogeneous-layer fit, L2/SUNA_calibrated | `tools/set_suna_calibration.py` (`fit` or `adopted`) |
 | 8 | `step03_nitrate_qc` | L2/nitrate | |
@@ -213,11 +214,17 @@ interchangeable); the Section writer keeps the `.cnv` CRLF line endings byte for
   per-frame `suna_L1_clean` flag.
 - **step02 (merge) and step02_suna_colocation.** SUNA frames onto the CTD 1 s time base by UTC, with the clock
   offset from `suna_time_offsets.csv`, refusing to interpolate across gaps; the co-located product gives every
-  frame a pressure, a cast and a leg.
+  frame a pressure, a cast and a leg twice: as logged (`pressure_db`, `leg`, for step04's raw lag) and clock-corrected
+  (`pressure_db_clock`, `leg_clock`). Every analysis of the profiles reads the corrected set
+  (`suncat.nitrate.colocation.clock_view`), so a clock error cannot pass for sensor behaviour.
 - **step04_suna_time_lag.** The SUNA-to-CTD lag by three methods, with confidence intervals, a drift test, and an
   independent check from water entry and exit.
 - **step02b.** The SUNA's response time per cast from the disagreement between down- and up-cast (no bottles),
   then whether lag-corrected profiles match the bottles well enough to calibrate from them.
+- **step02c and tools/diagnose_suna_lag.py.** How much of the down/up mismatch the clock explains (as logged against
+  clock-corrected, paired by cast), what is left as an equivalent delay against step02b's tau, and whether that
+  residual behaves like a time constant (the sensor) or like flushing per metre travelled (what remounting the SUNA
+  could change). All cruises so far used one mounting, so the orientations themselves are not compared.
 - **step03_suna_bottle_calibration.** The homogeneous-layer fit: only bottles where the down- and up-cast agree
   within 2 uM (at least 3 clean frames on each leg), with leave-one-out, so the lag cannot enter the gain.
 - **step03_nitrate_qc** (production). Zheng et al. (2024): Stage 1 the onboard nitrate (the TSP re-derivation
@@ -267,8 +274,10 @@ difference (step00d), and soak against no-soak near-surface quality (step00e, `s
 What the two cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/VALIDATION.md):
 
 - **The SUNA lags, and the down-cast is what is gridded.** Down- and up-casts differ by more than 2 uM in 30 to 41%
-  of assessed bins, almost all in the nitracline; on P45_07 the up-cast reads up to 16 uM higher, probably water held in the vertically
-  mounted SUNA's optical path. Bottles stay the nitracline of record, and P45_07's calibration is adopted from
+  of assessed bins, almost all in the nitracline; on P45_07 the up-cast reads up to 16 uM higher. These figures, and
+  the earlier reading of them as water held in the vertically mounted SUNA's optical path, were made before the
+  SUNA clock (16 s late on P45_07) was corrected in the profile analyses; they are being re-made clock-first
+  (step02c, Dec 2026). Bottles stay the nitracline of record, and P45_07's calibration is adopted from
   the homogeneous layer, supported by lag-aware fits to 52 bottles.
 - **Three casts surfaced mid-cast** (151 to 202 s above 0.5 dbar), two of them among the three casts with held
   water: an observation, not yet a cause.

@@ -6,6 +6,14 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 ## [Unreleased] - Nov 2026
 
 ### Changed
+- SUNA profile analyses run on the clock-corrected profiles (Dec 2026, Pierre Marrec's request). The co-located
+  product (`suncat.nitrate.colocation`, step02_suna_colocation) carries each CTD quantity as logged and
+  clock-corrected (`pressure_db_clock`, `leg_clock`, `suna_time_offset_s`); a frame belongs to a cast by its logged or
+  corrected time, so a late clock no longer drops the end of the up-cast. step03_suna_bottle_calibration fits on the
+  corrected depths and prints the fit on the logged ones beside it. step02c is rewritten: the down/up mismatch as
+  logged against clock-corrected per cruise, a paired test by cast, an equivalent delay against step02b's tau, and
+  the response kind from tools/diagnose_suna_lag.py; its earlier verdict ("near-total cell memory", remount the SUNA)
+  was printed text resting on uncorrected times and is withdrawn.
 - Data levels: calibrate and flag at native resolution (L2), grid once (L3); every folder defined in
   `project_paths.py` and pinned by `tests/test_layout.py`; cruises moved with `tools/migrate_layout.py`.
 - SUNA Stage 3 calibration stated per cruise in `metadata/suna_calibration.json` (`fit` or `adopted`), clock
