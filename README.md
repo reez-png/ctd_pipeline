@@ -46,10 +46,10 @@ Two facts about this suite shape the processing (details in
 - **The ECO V2 sent Legacy (ECO Classic) counts**, which saturate at 4130, while the `.xmlcon` holds the
   characterization sheet's coefficients rather than the Legacy ones the sensor's `GetCC` reports. The bottle
   calibration in step07 absorbs the difference; the `.cnv` fluorescence itself cannot be read as the factory scale.
-- **The SUNA logs on its own clock** and responds with a lag (a median response time of 7 s on P45_06, much
-  slower on a few casts).
-  Its frames are matched to the CTD by UTC time, its clock offset is measured, and its response is assessed per
-  cast before any bottle calibration.
+- **The SUNA logs on its own clock** and responds with a lag. On P45_07 its clock stamped 16 s late (water entry,
+  27 casts); with that corrected, its response time is a median 5.9 s over 31 casts, much slower on four. Its frames
+  are matched to the CTD by UTC time, the clock offset is measured and corrected first, and the response is assessed
+  per cast before any bottle calibration.
 
 ---
 
@@ -143,11 +143,13 @@ python tools/run_notebook.py processing_scripts/notebook/step08_grid_l3.ipynb --
 | 1 | `step01_run_sbe_processing_v2.py` (PyCharm; dry run first) | L1/CTD stages, L3/CTD/CTD_1m_down, L2/CTD/Bottle | |
 | 2 | `suna/step00_suna_inventory`, `suna/step01_suna_spectral_qc` | L1/SUNA flags | |
 | 3 | `step02_merge_ctd_suna`, `suna/step02_suna_colocation` | L2/SUNA | |
-| 4 | `suna/step04_suna_time_lag` | a proposed clock offset | if the SUNA clock is off: `tools/set_suna_time_offset.py`, rerun row 3 |
-| 5 | `suna/step02b_suna_response_correction` | response time per cast, bottle test | `tools/set_suna_slow_casts.py` |
+| 4 | `suna/step04_suna_time_lag` | the clock offset (water entry), with its interval | if the SUNA clock is off: `tools/set_suna_time_offset.py`, then rerun row 3 (both notebooks) before anything below |
+| 5 | `suna/step02b_suna_response_correction` | response time per cast (needs no calibration), bottle test | `tools/set_suna_slow_casts.py` |
+| 5b | `suna/step02c_cruise_hysteresis_comparison` | down/up mismatch as logged against clock-corrected, per cruise | |
 | 6 | `build_bottle_nitrate_table.py` (with `.btl`) or `build_bottle_table.py` (without) | `metadata/bottle_nitrate/` | |
-| 7 | `suna/step03_suna_bottle_calibration` | homogeneous-layer fit, L2/SUNA_calibrated | `tools/set_suna_calibration.py` (`fit` or `adopted`) |
-| 8 | `step03_nitrate_qc` | L2/nitrate | |
+| 7 | `suna/step03_suna_bottle_calibration` | homogeneous-layer fit, L2/SUNA_calibrated | `tools/set_suna_calibration.py` (`fit` or `adopted`); bottles not back yet: `adopted --a1 1 --a0 0 --source "PROVISIONAL: onboard values, no bottles"` |
+| 8 | `step03_nitrate_qc` | L2/nitrate (without bottles only under an `adopted` calibration) | |
+| 8b | `tools/diagnose_suna_lag.py <CRUISE>` | the response's kind (time or flushing), start transient, bottle depth offset | reads L2/nitrate, so after row 8 |
 | 9 | `productivity/step07_productivity_calibration` (and `_noremoval`, `_npq_comparison`) | L2/productivity | |
 | 10 | `tools/make_stations_table.py <CRUISE> --write` | `metadata/stations.csv` | |
 | 11 | `step08_grid_l3` | L3/gridded | |
@@ -213,11 +215,17 @@ interchangeable); the Section writer keeps the `.cnv` CRLF line endings byte for
   per-frame `suna_L1_clean` flag.
 - **step02 (merge) and step02_suna_colocation.** SUNA frames onto the CTD 1 s time base by UTC, with the clock
   offset from `suna_time_offsets.csv`, refusing to interpolate across gaps; the co-located product gives every
-  frame a pressure, a cast and a leg.
+  frame a pressure, a cast and a leg twice: as logged (`pressure_db`, `leg`, for step04's raw lag) and clock-corrected
+  (`pressure_db_clock`, `leg_clock`). Every analysis of the profiles reads the corrected set
+  (`suncat.nitrate.colocation.clock_view`), so a clock error cannot pass for sensor behaviour.
 - **step04_suna_time_lag.** The SUNA-to-CTD lag by three methods, with confidence intervals, a drift test, and an
   independent check from water entry and exit.
 - **step02b.** The SUNA's response time per cast from the disagreement between down- and up-cast (no bottles),
   then whether lag-corrected profiles match the bottles well enough to calibrate from them.
+- **step02c and tools/diagnose_suna_lag.py.** How much of the down/up mismatch the clock explains (as logged against
+  clock-corrected, paired by cast), what is left as an equivalent delay against step02b's tau, and whether that
+  residual behaves like a time constant (the sensor) or like flushing per metre travelled (what remounting the SUNA
+  could change). All cruises so far used one mounting, so the orientations themselves are not compared.
 - **step03_suna_bottle_calibration.** The homogeneous-layer fit: only bottles where the down- and up-cast agree
   within 2 uM (at least 3 clean frames on each leg), with leave-one-out, so the lag cannot enter the gain.
 - **step03_nitrate_qc** (production). Zheng et al. (2024): Stage 1 the onboard nitrate (the TSP re-derivation
@@ -258,21 +266,57 @@ difference (step00d), and soak against no-soak near-surface quality (step00e, `s
 
 ## 6. Results and findings
 
-| | P45_06 | P45_07 |
-|---|---|---|
-| SUNA Stage 3 (`N_QC = (N - a0) / a1`) | fit: a1 0.886, a0 -0.59 (27 bottles) | adopted: a1 0.89, a0 -0.39 |
-| Chlorophyll (`.cnv value = offset + gain x chl-a`) | gain 1.123, offset -0.002, R2 0.67, n 15 | gain 0.515, offset +0.189, R2 0.95, n 18 |
-| Gridded nitrate bins with down and up more than 2 uM apart | 30% | 41% |
+| | P45_06 | P45_07 | P45_08 |
+|---|---|---|---|
+| SUNA Stage 3 (`N_QC = (N - a0) / a1`) | fit: a1 0.886, a0 -0.59 (27 bottles) | adopted (Dec 2026): a1 0.880, a0 -0.04 (the homogeneous-layer fit below) | bottles not back; onboard values stated as provisional |
+| Chlorophyll (`.cnv value = offset + gain x chl-a`) | gain 1.123, offset -0.002, R2 0.67, n 15 | gain 0.515, offset +0.189, R2 0.95, n 18 | not yet |
+| SUNA clock offset (added to SUNA time) | -5 s (assumed) | -16 s (water entry) | none set (synchronised; see below) |
+| SUNA homogeneous-layer fit on clock-corrected depths (Dec 2026) | a1 0.854, a0 -0.65, R2 0.966, 14 bottles (as logged: 0.862, -0.52, 13) | a1 0.880 (95% CI 0.821 to 0.939), a0 -0.04, R2 0.978, 24 bottles (as logged: 6) | |
+| SUNA response time tau, median over casts (step02b, clock-corrected) | 7.2 s (90% interval 2.6 to 10.4) | 5.9 s (4.5 to 8.7) | not yet |
+| 2 dbar bins with down and up more than 2 uM apart, as logged to clock-corrected (step02c, onboard scale) | 36% to 21% | 69% to 36% | 32% (no offset) |
+| Gridded 1 dbar bins with down and up more than 2 uM apart (step08, calibrated) | 30% (not rerun Dec 2026) | 42% (41.5% under the old 0.89 gain: those frames already carried the clock) | |
 
 What the two cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/VALIDATION.md):
 
-- **The SUNA lags, and the down-cast is what is gridded.** Down- and up-casts differ by more than 2 uM in 30 to 41%
-  of assessed bins, almost all in the nitracline; on P45_07 the up-cast reads up to 16 uM higher, probably water held in the vertically
-  mounted SUNA's optical path. Bottles stay the nitracline of record, and P45_07's calibration is adopted from
-  the homogeneous layer, supported by lag-aware fits to 52 bottles.
-- **Three casts surfaced mid-cast** (151 to 202 s above 0.5 dbar), two of them among the three casts with held
-  water: an observation, not yet a cause.
-- **The SUNA's field gain (0.86 to 0.89) disagrees with its factory saltwater check (1.00).** Open.
+- **Most of P45_07's down/up mismatch was the SUNA clock, not the sensor** (Dec 2026, clock-first rerun). With the
+  16 s clock error corrected, |down - up| at the 49 bottle depths with both legs fell from a median 9.16 to 1.52 uM
+  (smaller at 48 of 49; sign test p < 1e-12), and the bottles passing the homogeneous-water test rose from 6 to 24
+  (13 above 2 uM). Across whole profiles (step02c) the share of 2 dbar bins with the legs more than 2 uM apart fell
+  from 69% to 36%, and the casts' median mismatch in stratified bins from 10.5 to 4.7 uM, lower on 26 of 28 casts (exact
+  sign test p = 3e-6). P45_06, with a smaller and only assumed offset (-5 s), moves the same way: 36% to 21% of
+  bins, lower on 7 of 8 casts (p = 0.07), and |down - up| at its bottles 1.04 to 0.72 uM (smaller at 18 of 23,
+  larger at 4; sign test p = 0.004). The earlier reading of the mismatch as water held in the vertically mounted SUNA's optical path
+  rested on uncorrected times and is withdrawn.
+- **What remains is a short response, slow on a few casts.** After the clock, a first-order response with a median
+  tau of 5.9 s (IQR 3.0 to 9.7 s, 31 casts) removes 84% of the down/up misfit (step02b; P45_06: 7.2 s, 74%). Four casts are slow (01, 09,
+  10, 14: 20 to 47 s); slow casts went with deep casts and long time out of the water before the cast (Spearman rho
+  +0.66 with idle time, +0.51 with depth held fixed), and the slowness lasts through the cast, so it is not a
+  transient at immersion. Observational: the cause is not identified. A 6 s response is enough to keep a third of
+  the bins flagged: at 0.5 m/s each leg trails by about 3 m, so in a nitracline of 1 uM per metre the legs sit
+  several uM apart. The gridded nitrate is the down-cast.
+- **Whether remounting the SUNA would help is not answered by these data.** A flushing response (water replaced per
+  metre travelled, what remounting could change) shortens with lowering speed; a sensor's own time constant does not.
+  P45_07's casts were lowered at 0.41 to 0.67 m/s, and without the four slow casts at 0.52 to 0.67 m/s; over that
+  range the test cannot tell the two apart (slope of log tau on log speed -3.5, 95% CI -7.5 to +0.4, where 0 is a
+  time constant and -1 flushing; P45_06, 0.35 to 0.57 m/s: -1.9, -8.7 to +4.8). All cruises so far used the same
+  mounting. What the clock-first rerun does show is that the case for remounting, the 16 uM up/down split, was
+  mostly the clock. A direct test needs casts lowered at
+  clearly different speeds at one station, or with the other orientation.
+- **The bottles match water about 1.5 m shallower than their recorded depth** (P45_07, lag- and clock-corrected
+  profiles, best offset -1.5 m, 90% interval over casts -2.0 to -0.5 m, 42 bottles). Consistent with the Niskins
+  sitting above the CTD's pressure sensor; to be measured on the rosette.
+- **Three casts surfaced mid-cast** (151 to 202 s above 0.5 dbar; P45_07 casts 14 and 20, P45_06 cast 07), two of
+  them among the slow casts (P45_07 14, P45_06 07): an observation, not yet a cause.
+- **The SUNA's field gain (0.85 to 0.89) disagrees with its factory saltwater check (1.00).** Open.
+- **P45_08's SUNA ran a different onboard calibration file** (`SNA2503H.cal`), so P45_07's calibration cannot be
+  carried over: P45_08 needs its own bottles. Its clock was synchronised before the cruise, yet the SUNA stamps
+  water entry +6.7 s (95% CI +2.0 to +13.1 s) and exit +11.4 s (+6.4 to +12.8 s) after the CTD over 10 casts, with
+  no drift (-0.05 s/h, p = 0.47), and the total delay (clock plus response, step04's collapse) is 12.0 s (9.5 to
+  18.8 s), about twice the 6 to 7 s response of the other cruises. A few seconds of clock may remain (for example the CTD stamped
+  with GPS time and the PC not); no offset is set until the `.hdr` times say which. As logged, P45_08's legs sit as
+  far apart as P45_07's after its correction (32% against 36% of bins; 5.0 against 4.8 m; 10 casts, other
+  stations): consistent with the clock having been most of P45_07's mismatch, not a test of it. One SUNA file logged continuously for 41.6 h across
+  casts 05 to 08.
 - **P45_06's bottle depths are targets**; the homogeneous-layer check shows that does not move its calibration.
 - **The ECO's chlorophyll gain differs 2.2-fold between cruises**, and P45_06's upper-layer bottles read low
   against its deeper ones; the `.xmlcon` lacks the ECO's Legacy coefficients. P45_07 lost the ECO entirely from

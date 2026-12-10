@@ -1,6 +1,7 @@
 """Diagnose a cruise's SUNA timing and response in one run: the clock, the kind of response, and the bottles.
 
-    python tools/diagnose_suna_lag.py P45_07              needs step04 run first (its water entry/exit events)
+    python tools/diagnose_suna_lag.py P45_07              needs step04 (its water entry/exit events) and
+                                                          step03_nitrate_qc (the L2/nitrate frames) run first
     python tools/diagnose_suna_lag.py P45_07 --delay 16   a delay of your own instead of step04's
     python tools/diagnose_suna_lag.py P45_07 --no-bottles
 
@@ -387,6 +388,18 @@ def response(cruise: str, delay: float, say=print) -> dict:
     say(f"  summed misfit, time / distance: {rss_ratio:.3f} (above 1 favours distance); distance fits better on "
         f"{n_dist} of {int(both.sum())} casts. Within one cast the two differ only where the speed changes (heave,")
     say("  stops, different down and up speeds), so this is the weaker test; the slope across casts is the main one.")
+    v_ok = T.loc[ok, "speed"]
+    if len(v_ok):
+        ratio = float(v_ok.max() / v_ok.min())
+        say(f"  speeds used: {v_ok.min():.2f} to {v_ok.max():.2f} m/s (a factor {ratio:.2f})"
+            + ("; too narrow to tell a time constant from flushing (the two differ by a factor equal to this ratio)"
+               if ratio < 1.5 else ""))
+        slow = ok & (T["tau_s"] > 2 * np.median(T.loc[ok, "tau_s"]))
+        if slow.any() and (ok & ~slow).sum() >= 4:
+            s2 = _slope(np.log(T.loc[ok & ~slow, "speed"]), np.log(T.loc[ok & ~slow, "tau_s"]))
+            say(f"  without the {int(slow.sum())} slow cast(s) (tau above twice the median): slope {s2['b']:+.2f} (95% CI "
+                f"{s2['lo']:+.2f} to {s2['hi']:+.2f}) over {s2['n']} casts; a slope far below -1 is not a response law "
+                "but the slow casts' other properties (depth, idle time) riding on speed")
     has0, has1 = sl["lo"] <= 0 <= sl["hi"], sl["lo"] <= -1 <= sl["hi"]
     if has1 and not has0:
         verdict, mode = "FLUSHING: the response scales with 1 / speed (per metre travelled), not with time", "distance"
@@ -431,6 +444,11 @@ def diagnose(cruise: str, delay: float | None = None, bottles: bool = True, say=
         say(f"  -> delay used: {delay:+.1f} s (given)"
             + (f"; NOTE the frames already carry {a_off:+.1f} s from step02, so this is on top of it" if applied else ""))
     say("\n2. RESPONSE (time constant or flushing length?)")
+    if not any(pp.product_dir(cruise, "nitrate_qc").glob("*_nitrate_QC.csv")):
+        raise SystemExit(f"no nitrate frames in {pp.product_dir(cruise, 'nitrate_qc')}: the response is fitted to "
+                         "step03_nitrate_qc's L2/nitrate files, so run it first (README row 8). A cruise without "
+                         "bottles needs an adopted calibration for that, e.g. the onboard values stated as provisional:\n"
+                         f"  python tools/set_suna_calibration.py {cruise} adopted --a1 1 --a0 0 --source \"PROVISIONAL ...\"")
     rp = response(cruise, delay, say)
     say("\n3. START OF CAST (a transient at immersion, or a slow sensor?)")
     st = start_test(rp["table"], rp["res"]["time"]["samples"], delay, say)
