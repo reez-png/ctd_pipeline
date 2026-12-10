@@ -65,6 +65,11 @@ for _p in (_anchor, *_anchor.parents):
     if (_p / "project_paths.py").exists():
         sys.path.insert(0, str(_p)); break
 from project_paths import project_root, find_xmlcon, product_dir
+try:                                                   # Section's start rule (suncat.section)
+    from suncat.section import final_descent_start
+except ImportError:                                    # suncat not installed: use the copy in the repo
+    sys.path.insert(0, str(Path(_p) / "src"))
+    from suncat.section import final_descent_start
 
 CTD_ROOT     = project_root()
 PSA_ROOT     = CTD_ROOT / "psa"
@@ -1714,7 +1719,10 @@ This version copies working inputs to:
 # kept), so the file stays a valid SBE .cnv for LoopEdit and Derive; only the
 # header's "# nvalues" count is updated to match.
 
-SECTION_SOAK_MIN_DROP_DB = 0.10   # min pressure increase over ~1 s to count as descending
+SECTION_SOAK_MIN_DROP_DB = 0.10   # (old rule) min pressure increase over ~1 s to count as descending
+# SBE writes fixed-width fields; a value that fills its width touches its neighbour ('3.5623-70560.0000', the
+# unused flECO-AFL1 channel), so data rows are split on numbers, not on whitespace
+_CNV_NUM = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 SECTION_DEFAULT_FS = 24.0         # fallback sample rate if the header has no interval
 
 
@@ -1754,33 +1762,14 @@ def _cnv_sample_rate(header_lines: List[str]) -> float:
 
 
 def _descent_onset(pressure, fs: float) -> int:
-    """Index of the last near-surface scan before the single continuous descent.
+    """First scan of the final descent from near the surface (suncat.section.final_descent_start).
 
-    Walk back from the deepest scan while pressure keeps rising over a ~1 s window.
-    Falls back to the surface crossing if that yields a degenerate (too-short) span,
-    so a near-bottom stall cannot collapse the section (the CTD_05 failure mode)."""
-    import numpy as np
-    p = np.asarray(pressure, float)
-    if p.size == 0 or np.isnan(p).all():
-        return 0
-    imax = int(np.nanargmax(p))
-    win = max(int(round(fs)), 1)
-    if imax < win + 1:
-        return 0
-    seg = pd.Series(p[:imax + 1]).rolling(win, center=True, min_periods=1).median().to_numpy()
-    fwd = np.full(len(seg), np.nan)
-    fwd[:len(seg) - win] = seg[win:] - seg[:len(seg) - win]
-    descending = np.where(np.isnan(fwd), True, fwd > SECTION_SOAK_MIN_DROP_DB)
-    i = imax
-    while i > 0 and descending[i - 1]:
-        i -= 1
-    start = i
-    # degeneracy guard: too few scans or <10 db of descent -> use surface crossing
-    span_db = (p[imax] - p[start]) if imax > start else 0.0
-    if (imax - start) < int(5 * fs) or span_db < 10.0:
-        below = np.where(p[:imax + 1] < 8.0)[0]
-        start = int(below[-1]) if below.size else 0
-    return start
+    Until Dec 2026 this walked back from the deepest scan while the package kept descending, and fell back to the
+    8 dbar crossing when that was too short. A pause mid-descent started the section there (P45_07 cast 06 at
+    114.7 of 130.5 dbar, P45_08 cast 01 at 72.8 of 88.7) and a stall at the bottom sent it to 8 dbar (9 of
+    P45_06's 11 casts). The old rule is suncat.section.legacy_descent_onset; tools/section_onset_dryrun.py prints
+    both for every cast."""
+    return final_descent_start(pressure, fs)[0]
 
 
 def _cast_max_pressure(cnv_path) -> Optional[float]:
@@ -1848,14 +1837,14 @@ def section_cnv(input_cnv: Path, output_cnv: Path) -> Dict[str, Any]:
     import numpy as np
     pressure = np.full(n_in, np.nan)
     for k, ln in enumerate(data_rows):
-        parts = ln.decode("latin-1", "replace").split()
+        parts = _CNV_NUM.findall(ln.decode("latin-1", "replace"))   # not .split(): see _CNV_NUM
         if pcol < len(parts):
             try:
                 pressure[k] = float(parts[pcol])
             except ValueError:
                 pressure[k] = np.nan
 
-    start = _descent_onset(pressure, fs)
+    start, _onset = final_descent_start(pressure, fs)
     # Shallow-cast floor (Leah, Oct 2026): on a shallow cast, never trim below SECTION_SHALLOW_FLOOR_DB,
     # so the near-surface the shelf / OA work needs is preserved. The motion onset still wins when it
     # trims less than the floor (min of the two indices = the shallower cut = removes less).
@@ -1891,6 +1880,10 @@ def section_cnv(input_cnv: Path, output_cnv: Path) -> Dict[str, Any]:
         "p_max_db": round(float(np.nanmax(pressure)), 2),
         "shallow_cast": bool(np.isfinite(pressure).any() and float(np.nanmax(pressure)) < SHALLOW_CAST_MAX_DB),
         "shallow_floor_db": SECTION_SHALLOW_FLOOR_DB,
+        "onset_rule": "final descent from near the surface (suncat.section.final_descent_start)",
+        "onset_stop": _onset["stop"],
+        "soak_db": round(_onset["soak_db"], 2) if np.isfinite(_onset["soak_db"]) else "",
+        "largest_rise_in_descent_db": round(_onset["largest_rise_db"], 2) if np.isfinite(_onset["largest_rise_db"]) else "",
     }
 
 
