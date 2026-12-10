@@ -119,10 +119,11 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   stratified bins (|gradient| at least 0.5 uM/m) 8.33 to 4.41 uM; lower on 26 of 28 casts (exact sign test
   p = 3e-6). P45_06 (-5 s, assumed): 36% to 21%; 5.44 to 3.69 uM; lower on 7 of 8 casts (p = 0.07). The legs still
   sit 4.8 m (P45_07) and 4.0 m (P45_06) apart, an equivalent delay of about 5 s, against step02b's tau of 5.9 s and
-  7.2 s. Whether that response is a time constant or flushing per metre is undetermined on both cruises: their
-  casts were lowered at speeds spanning a factor of 1.6, the same factor by which the two models differ. P45_08 (no
-  offset set, clock synchronised before the cruise): 32% of bins, legs 5.0 m apart, as P45_07 after its correction,
-  on 10 casts at other stations. P45_06's clock-corrected homogeneous-layer fit, 0.854 / -0.65 (14 bottles), is
+  7.2 s. Whether that response is a time constant or flushing per metre is undetermined on P45_06 and P45_07: their
+  casts were lowered at speeds spanning a factor of 1.6, the same factor by which the two models differ. P45_08
+  (-6.5 s, from water entry; its clock was synchronised to the PC, but the CTD keeps the SBE 19plus's own time):
+  32% to 18%; 6.87 to 3.90 uM; lower on 5 of 5 casts (p = 0.06); legs 5.0 to 3.4 m apart; tau 4.9 s over 10 casts
+  (90% interval 1.5 to 7.4 s), 6.5 s on the 6 casts with a nitracline. Its speeds span only a factor of 1.2. P45_06's clock-corrected homogeneous-layer fit, 0.854 / -0.65 (14 bottles), is
   3.6% below its stated 0.886 in gain; |down - up| at its bottles fell from a median 1.04 to 0.72 uM (smaller at 18
   of 23, larger at 4; sign test p = 0.004). Its stated `fit` calibration is kept.
 - **The field gain disagrees with the factory check (open).** Sea-Bird's saltwater verification of the SUNA
