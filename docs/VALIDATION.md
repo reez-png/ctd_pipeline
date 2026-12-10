@@ -41,9 +41,9 @@ Both cruises used the same instruments under the same `19-8460.xmlcon` (`docs/PR
 | | P45_06 | P45_07 |
 |---|---|---|
 | Calibration mode (`metadata/suna_calibration.json`) | fit, from this cruise's bottles | adopted |
-| a1 (gain), a0 (offset) | 0.886, -0.59 uM (27 bottles; S2 20 m flagged) | 0.89, -0.39 uM |
+| a1 (gain), a0 (offset) | 0.886, -0.59 uM (27 bottles; S2 20 m flagged) | 0.880, -0.04 uM (Dec 2026; 0.89, -0.39 before) |
 | Homogeneous-layer fit (bottles where down- and up-cast agree within 2 uM) | 0.862, -0.52 (13 bottles, 4 above 2 uM) | 0.891, -0.40 without cast 15 (5 bottles); 0.957, -0.53 with it (depths as logged) |
-| The same fit on clock-corrected depths (Dec 2026) | to be rerun | 0.880 (95% CI 0.821 to 0.939), -0.04 (-0.55 to +0.47), R2 0.978 (24 bottles, 13 above 2 uM; leave-one-out gain 0.869 to 0.915) |
+| The same fit on clock-corrected depths (Dec 2026) | 0.854, -0.65, R2 0.966 (14 bottles, 5 above 2 uM; clock offset -5 s, assumed) | 0.880 (95% CI 0.821 to 0.939), -0.04 (-0.55 to +0.47), R2 0.978 (24 bottles, 13 above 2 uM; leave-one-out gain 0.869 to 0.915) |
 | step02b (lag-aware) | down-cast fit 0.839 | 52 bottles: lag-free 0.878 (95% CI 0.814 to 0.941), lag-corrected 0.908 (0.843 to 0.974) |
 | Bottle depths | sample-sheet targets (fired on the move, no `.afm`) | fired depths from the `.afm` firing record |
 | Flagged bottles | S2 20 m | cast 30, 79 m (probably water from about 30 m) |
@@ -105,8 +105,8 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   path. With the 16 s clock error corrected (step02_suna_colocation's clock-corrected columns), |down - up| at the
   49 bottle depths with both legs fell from a median 9.16 to 1.52 uM (smaller at 48 of 49), and 24 bottles pass the
   test (13 above 2 uM): gain 0.880 (95% CI 0.821 to 0.939), offset -0.04 (-0.55 to +0.47). Both include the stated
-  0.89 / -0.39; the corrected nitrate differs by 0.4 uM near 0 and 0.2 uM at 15 uM. Whether to state the new fit is
-  open (Pierre). The rest of this paragraph describes the fit on the logged times. Only 6 of its 61
+  0.89 / -0.39; the corrected nitrate differs by 0.4 uM near 0 and 0.2 uM at 15 uM. The new fit has been the stated
+  calibration since Dec 2026. The rest of this paragraph describes the fit on the logged times. Only 6 of its 61
   bottles passed the homogeneous-layer test then, and only 2 of those are above 2 uM: cast 08 and cast 15, both near
   16 uM, which alone imply gains of 0.89 and 1.03. The stated 0.89 / -0.39 is that fit without cast 15 (5 bottles);
   with it the fit is 0.957 / -0.53. The 0.89 is supported instead by step02b's fits to 52 bottles (lag-free 0.878,
@@ -114,26 +114,40 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   (same SUNA, 0.862 to 0.886). Cast 30's 79 m bottle is flagged: 12.8 uM where the SUNA reads about 17.4 uM in
   uniform water and station P3 at 80 m has 18.1, close to the same cast's 30 m bottle (12.4), so probably water
   from about 30 m.
+- **What the clock explains, per cruise (step02c, Dec 2026).** The same profiles as logged and clock-corrected,
+  2 dbar bins, onboard scale. P45_07 (-16 s): bins with the legs more than 2 uM apart 69% to 36%; median mismatch in
+  stratified bins (|gradient| at least 0.5 uM/m) 8.33 to 4.41 uM; lower on 26 of 28 casts (exact sign test
+  p = 3e-6). P45_06 (-5 s, assumed): 36% to 21%; 5.44 to 3.69 uM; lower on 7 of 8 casts (p = 0.07). The legs still
+  sit 4.8 m (P45_07) and 4.0 m (P45_06) apart, an equivalent delay of about 5 s, against step02b's tau of 5.9 s and
+  7.2 s. Whether that response is a time constant or flushing per metre is undetermined on both cruises: their
+  casts were lowered at speeds spanning a factor of 1.6, the same factor by which the two models differ. P45_08 (no
+  offset set, clock synchronised before the cruise): 32% of bins, legs 5.0 m apart, as P45_07 after its correction,
+  on 10 casts at other stations. P45_06's clock-corrected homogeneous-layer fit, 0.854 / -0.65 (14 bottles), is
+  3.6% below its stated 0.886 in gain; |down - up| at its bottles fell from a median 1.04 to 0.72 uM (smaller at 18
+  of 23, larger at 4; sign test p = 0.004). Its stated `fit` calibration is kept.
 - **The field gain disagrees with the factory check (open).** Sea-Bird's saltwater verification of the SUNA
   (20 Aug 2025) read -0.03 uM in pure water, 1.79 uM in nitrate-free seawater and 41.83 uM in a 40 uM standard: a
-  gain of (41.83 - 1.79) / 40 = 1.00. Against the bottles the SUNA reads 0.86 to 0.89 on both cruises, about 11%
+  gain of (41.83 - 1.79) / 40 = 1.00. Against the bottles the SUNA reads 0.85 to 0.89 on both cruises, about 11%
   low. Possible causes, not yet separated: the bottle analysis reading high, the onboard algorithm's fixed
   temperature and salinity, or the onboard nitrate having been computed with `SNA2503E.cal` rather than the
   verified `SNA2503C.cal`. Whether the lab analysis was run against a certified reference material is being
   checked. The bottle-corrected product is on the lab's scale either way.
 - **The gridded nitrate is the down-cast, and the down-cast lags in the nitracline.** step08 compares the two
   legs at every 1 m bin (`nitrate_updown_uM`, flagged in `nitrate_hyst_flag` where they differ by more than
-  2 uM). On P45_07 1029 of 2480 assessed bins are flagged (41%), on P45_06 176 of 582 (30%), almost all in the
-  nitracline (about 8 to 40 dbar on P45_07's shelf casts). The slow casts are among the most flagged (P45_06
-  casts 07 and 05: 91% and 71%; P45_07 casts 01, 10, 14 and 09: 59 to 77%), but casts with an ordinary response
+  2 uM). On P45_07 1042 of 2480 assessed bins are flagged (42%; 1029, 41.5%, under the old 0.89 gain, which already
+  had the clock applied, since step02's merge reads `suna_time_offsets.csv`), on P45_06 176 of 582 (30%, not rerun),
+  almost all in the nitracline (about 8 to 40 dbar on P45_07's shelf casts). The slow casts are among the most
+  flagged (P45_06 casts 07 and 05: 91% and 71%; P45_07 casts 01, 10, 14 and 09: 60 to 78%), but casts with an ordinary response
   are flagged too wherever the nitracline is sharp (P45_07 cast 12: 74%): with a 1 uM per metre gradient and the
   package at 0.5 to 1 m/s, a 6 s response already puts the legs several uM apart. Where nitrate rises with depth
-  and the lag is first-order, a flagged bin's down-cast value reads low by about half the difference; where water
-  was held in the optical path (P45_07 cast 14) the split is unknown. The bottles are the nitracline of record.
-- **Surface breaks and held water (an observation, three casts).** step01 finds three casts where the package
+  and the lag is first-order, a flagged bin's down-cast value reads low by about half the difference; on the slow
+  casts the split is less certain. The bottles are the nitracline of record. step02c's 36% for P45_07 (2 dbar bins,
+  onboard scale) and step08's 42% (1 dbar bins, calibrated, so the 2 uM threshold is 1.76 uM on the onboard scale)
+  count the same mismatch on different bins.
+- **Surface breaks (an observation, three casts).** step01 finds three casts where the package
   came back to the surface for 151 to 202 s inside the CTD's wet interval: P45_07 casts 14 and 20, P45_06 cast 07.
-  Two of them are among the three casts whose SUNA behaved as if water was held in its optical path (P45_07 cast
-  14; P45_06 cast 07, with cast 05 the third, which had no break), and cast 20 was not. Taking the SUNA out of the
+  Two of them are among the slow casts (P45_07 cast 14; P45_06 cast 07; P45_06 cast 05, also slow, had no break),
+  and cast 20 was not. Taking the SUNA out of the
   water and back in mid-cast could leave air or surface water in the open path, but three casts cannot show that.
 - **Onboard nitrate, not re-derived.** The onboard nitrate was computed with `SNA2503E.cal`, which is not in hand.
   The bottle correction absorbs the mean temperature and salinity bias, so the corrected product is usable, but a

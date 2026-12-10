@@ -14,6 +14,12 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
   logged against clock-corrected per cruise, a paired test by cast, an equivalent delay against step02b's tau, and
   the response kind from tools/diagnose_suna_lag.py; its earlier verdict ("near-total cell memory", remount the SUNA)
   was printed text resting on uncorrected times and is withdrawn.
+- A cruise without bottle nitrate yet (P45_08) gets its SUNA timing diagnostics: step02b fits tau with no stated
+  calibration (a gain and an offset leave tau unchanged; only the gain check and the bottle overlay need one), and
+  step03_nitrate_qc writes L2/nitrate under an `adopted` calibration without a bottle table (a `fit` still stops
+  after Stage 1). tools/diagnose_suna_lag.py moves to run-order row 8b, after step03_nitrate_qc, and says so when
+  L2/nitrate is missing. P45_07's stated calibration is now the clock-corrected homogeneous-layer fit, 0.880 / -0.04.
+  Tests: tests/test_no_bottle_cruise.py.
 - Data levels: calibrate and flag at native resolution (L2), grid once (L3); every folder defined in
   `project_paths.py` and pinned by `tests/test_layout.py`; cruises moved with `tools/migrate_layout.py`.
 - SUNA Stage 3 calibration stated per cruise in `metadata/suna_calibration.json` (`fit` or `adopted`), clock

@@ -1,6 +1,7 @@
 """Diagnose a cruise's SUNA timing and response in one run: the clock, the kind of response, and the bottles.
 
-    python tools/diagnose_suna_lag.py P45_07              needs step04 run first (its water entry/exit events)
+    python tools/diagnose_suna_lag.py P45_07              needs step04 (its water entry/exit events) and
+                                                          step03_nitrate_qc (the L2/nitrate frames) run first
     python tools/diagnose_suna_lag.py P45_07 --delay 16   a delay of your own instead of step04's
     python tools/diagnose_suna_lag.py P45_07 --no-bottles
 
@@ -443,6 +444,11 @@ def diagnose(cruise: str, delay: float | None = None, bottles: bool = True, say=
         say(f"  -> delay used: {delay:+.1f} s (given)"
             + (f"; NOTE the frames already carry {a_off:+.1f} s from step02, so this is on top of it" if applied else ""))
     say("\n2. RESPONSE (time constant or flushing length?)")
+    if not any(pp.product_dir(cruise, "nitrate_qc").glob("*_nitrate_QC.csv")):
+        raise SystemExit(f"no nitrate frames in {pp.product_dir(cruise, 'nitrate_qc')}: the response is fitted to "
+                         "step03_nitrate_qc's L2/nitrate files, so run it first (README row 8). A cruise without "
+                         "bottles needs an adopted calibration for that, e.g. the onboard values stated as provisional:\n"
+                         f"  python tools/set_suna_calibration.py {cruise} adopted --a1 1 --a0 0 --source \"PROVISIONAL ...\"")
     rp = response(cruise, delay, say)
     say("\n3. START OF CAST (a transient at immersion, or a slow sensor?)")
     st = start_test(rp["table"], rp["res"]["time"]["samples"], delay, say)
