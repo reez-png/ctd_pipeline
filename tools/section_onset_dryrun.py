@@ -13,8 +13,10 @@ For every cast it reads the file Section reads (the Cell TM output, else the sta
                  a soak), 'soak, no return' (a still period, no return), 'start of record' (no soak found)
     soak         the deepest point before the near-surface turn, or the still period's depth (dbar)
     rise         the largest upward excursion kept inside the descent (dbar): heave and loops, for Loop Edit
-Both rules get step01's shallow-cast floor (Section never starts below SECTION_SHALLOW_FLOOR_DB on a cast shallower
-than SHALLOW_CAST_MAX_DB; both read from step01). Writes <cruise>/_audit/section_onset_dryrun.csv, and with --plot
+`old` includes step01's shallow-cast floor as it was until Dec 2026 (on a cast shallower than SHALLOW_CAST_MAX_DB, the
+first crossing of SECTION_SHALLOW_FLOOR_DB if earlier, which on a cast with a soak lies before the soak); `new` is
+step01 now, where the floor only reports a shallow cast that starts deeper than it (`floor` column). Both settings
+are read from step01. Writes <cruise>/_audit/section_onset_dryrun.csv, and with --plot
 <cruise>/_audit/section_onset/<cast>.png. Changes no product: rerun step01 to apply the new rule.
 """
 from __future__ import annotations
@@ -119,13 +121,13 @@ def dryrun(cruise: str, make_plots: bool = False) -> pd.DataFrame:
         p, fs = read_pressure(src)
         old = with_floor(legacy_descent_onset(p, fs), p, shallow_max, floor)
         new, info = final_descent_start(p, fs)
-        new = with_floor(new, p, shallow_max, floor)
+        floor_note = ("shallow cast starts deeper than the floor" if np.nanmax(p) < shallow_max and p[new] > floor else "")
         cur = find(sec_dir, cast, "_sec")
         now = float(read_pressure(cur)[0][0]) if cur is not None else np.nan
         rows.append(dict(cast=cast, p_max=round(info["p_max"], 1), now=round(now, 1), old=round(float(p[old]), 1),
                          new=round(float(p[new]), 1), regained=round(float(p[old] - p[new]), 1), stop=info["stop"],
                          soak=round(info["soak_db"], 1) if np.isfinite(info["soak_db"]) else np.nan,
-                         rise=round(info["largest_rise_db"], 1), old_scan=old, new_scan=new, input=src.name,
+                         rise=round(info["largest_rise_db"], 1), floor=floor_note, old_scan=old, new_scan=new, input=src.name,
                          note="" if not np.isfinite(now) or abs(now - p[old]) < 0.05 else
                               "old rule recomputed differs from the Section file: was step01 run with other settings?"))
         if make_plots:
@@ -147,7 +149,7 @@ def main() -> int:
         print(f"\n{cruise}: Section start, old rule against new (dbar; reads only)")
         if T.empty:
             print("  no casts found"); continue
-        cols = ["cast", "p_max", "now", "old", "new", "regained", "stop", "soak", "rise"]
+        cols = ["cast", "p_max", "now", "old", "new", "regained", "stop", "soak", "rise", "floor"]
         with pd.option_context("display.width", 160, "display.max_columns", 20):
             print(T[[c for c in cols if c in T]].to_string(index=False))
         if "regained" not in T:

@@ -152,12 +152,12 @@ APPLY_SECTION  = True    # Python Section: remove leading soak + equilibration d
 #   1. Loop Edit uses fixed minimum velocity (06b) instead of percent-of-mean (06a). Percent-of-mean
 #      is unstable when the mean descent speed is low/variable on a short cast and over-flags the normal
 #      slow descent; fixed min velocity flags only genuine stalls/reversals (heave).
-#   2. Section never trims below SECTION_SHALLOW_FLOOR_DB, so the near-surface the shelf / OA work
-#      needs is preserved (the motion onset still wins when it trims less than the floor).
+#   2. Section reports a shallow cast whose start is deeper than SECTION_SHALLOW_FLOOR_DB (until Dec 2026 it
+#      moved the start to the first such crossing, which on casts with a soak lay before the soak).
 # Both are gated on the cast's own max pressure, so deep casts are completely unchanged.
 SHALLOW_CAST_MAX_DB      = 35.0                      # "shallow" if max pressure < this (dbar ~ m)
 SHALLOW_LOOPEDIT_PSA     = "06b_loopedit_fixedmin.psa"
-SECTION_SHALLOW_FLOOR_DB = 5.0                       # on shallow casts, keep at least from here to the bottom
+SECTION_SHALLOW_FLOOR_DB = 5.0                       # on shallow casts, a start deeper than this is reported
 
 # --- Bottle mode (auto-fire module) ----------------------------------------
 # OFF for cruises without .afm files (e.g. P45_06: Niskins fired on the move, no
@@ -1845,15 +1845,18 @@ def section_cnv(input_cnv: Path, output_cnv: Path) -> Dict[str, Any]:
                 pressure[k] = np.nan
 
     start, _onset = final_descent_start(pressure, fs)
-    # Shallow-cast floor (Leah, Oct 2026): on a shallow cast, never trim below SECTION_SHALLOW_FLOOR_DB,
-    # so the near-surface the shelf / OA work needs is preserved. The motion onset still wins when it
-    # trims less than the floor (min of the two indices = the shallower cut = removes less).
+    # Shallow-cast floor (Leah, Oct 2026), revised Dec 2026. It took the FIRST crossing of SECTION_SHALLOW_FLOOR_DB
+    # in the record and started there whenever that came earlier: on a cast with a soak that crossing is on the
+    # way DOWN TO the soak, so the section held the soak, the return to the surface and only then the descent
+    # (P45_07 casts 24 to 26: Loop Edit flagged 75 to 84% of their "down-cast" scans, and their 5 to 11 m bins
+    # came from the unpumped first descent). The start above already begins at the near-surface turn, so the
+    # floor now only REPORTS a shallow cast whose start is deeper than it; it never moves the start before the soak.
     _p_max = float(np.nanmax(pressure)) if np.isfinite(pressure).any() else 0.0
-    if _p_max < SHALLOW_CAST_MAX_DB:
-        _imax = int(np.nanargmax(pressure))
-        _at_floor = np.where(pressure[:_imax + 1] >= SECTION_SHALLOW_FLOOR_DB)[0]
-        _cap = int(_at_floor[0]) if _at_floor.size else 0
-        start = min(start, _cap)
+    _floor_note = ""
+    if _p_max < SHALLOW_CAST_MAX_DB and pressure[start] > SECTION_SHALLOW_FLOOR_DB:
+        _floor_note = (f"shallow cast starts at {pressure[start]:.1f} dbar, below the {SECTION_SHALLOW_FLOOR_DB:g} dbar "
+                       "floor: the package did not come back near the surface after the soak; check the cast")
+        print(f"   Section NOTE {input_cnv.name}: {_floor_note}")
     kept = data_rows[start:]
     n_out = len(kept)
 
@@ -1883,6 +1886,7 @@ def section_cnv(input_cnv: Path, output_cnv: Path) -> Dict[str, Any]:
         "onset_rule": "final descent from near the surface (suncat.section.final_descent_start)",
         "onset_stop": _onset["stop"],
         "soak_db": round(_onset["soak_db"], 2) if np.isfinite(_onset["soak_db"]) else "",
+        "shallow_floor_note": _floor_note,
         "largest_rise_in_descent_db": round(_onset["largest_rise_db"], 2) if np.isfinite(_onset["largest_rise_db"]) else "",
     }
 

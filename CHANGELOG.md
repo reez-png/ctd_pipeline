@@ -5,12 +5,20 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 
 ## [Unreleased] - Nov 2026
 
+### Added
+- `tools/compare_products.py BEFORE AFTER`: a cruise's L1 to L3 products before and after a reprocessing, rows
+  matched on a key (scan, time, or pressure for bin files), reporting rows added, removed and moved per file and
+  folder. `tools/near_surface_legs_check.py CRUISE`: down against up per 1 dbar bin in the top 2 dbar, the depths
+  the Dec 2026 Section change regained, and a reference band below, with a sign test across casts.
+  Tests: tests/test_reprocess_tools.py.
+
 ### Changed
 - Section (step01) starts each cast at the final descent from near the surface (`suncat.section.final_descent_start`).
   The old start stopped at the first pause in the descent or fell back to the 8 dbar crossing after a bottom stall,
   cutting the top of most down-casts (P45_06: 9 of 11 casts at 8 dbar; P45_07 cast 06 from 114.7 of 130.5 dbar).
   The old rule is kept as `suncat.section.legacy_descent_onset`; `tools/section_onset_dryrun.py` prints both per
-  cast without changing files. ctd_lib and the step00d/step00e audits use the same rule, so the audit still
+  cast without changing files. The shallow-cast floor only reports a start deeper than 5 dbar on a cast under
+  35 dbar; it no longer starts at the first 5 dbar crossing, which lay before the soak (P45_07 casts 24 to 26). ctd_lib and the step00d/step00e audits use the same rule, so the audit still
   reproduces step01. Section reads pressure by numbers, not whitespace, since a value can fill its fixed-width
   field and touch the next (the unused flECO-AFL1 channel). Tests: tests/test_section_onset.py,
   tests/test_section_onset_dryrun.py. Products change once step01 is rerun.
