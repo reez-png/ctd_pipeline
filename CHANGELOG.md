@@ -20,6 +20,30 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
   Tests: tests/test_reprocess_tools.py.
 
 ### Changed
+- All three cruises reprocessed on 11 Dec 2026 (new machine, SBE Data Processing 7.26.7.129) with the new Section
+  start and the 1 s PSA restored to keep every second. Against the earlier products (P45_06, `tools/compare_products.py`):
+  the Sea-Bird stages to Filter are identical; Section, Loop Edit and Derive gain 1853 scans at the top of the casts and
+  lose 5, with no shared value changed but one Loop Edit flag on cast 01's new first scan; L2/SUNA regains the rows the
+  holey 1 s record lost. What else moved, each traced:
+  - 1 s bins start at the file's first scan, so a start moved by a fraction of a second shifts every bin by it
+    (casts 03, 06 and 09, moved by whole seconds, keep identical shared bins).
+  - P45_06's 1 m files of 26 Sep 2026 held values interpolated to the exact bin centre (pressure 2.000, 3.000, ...);
+    they now hold Bin Average's means at the bin's mean pressure, as P45_07 and P45_08 always did. The settings and the
+    PSA are unchanged, and what did the interpolation is not found. The readable and combined tables' `Pressure_db`
+    is now the bin's mean pressure (`docs/PROCESSING_PARAMETERS.md`).
+  - The no-NPQ chlorophyll calibration (`productivity_noNPQ`) fits 23 bottle pairs instead of 17: the regained tops
+    give sensor values at the 5 m bottles of P45_06 casts 02, 03, 06, 08, 10 and 11. The NPQ-screened fit excludes
+    those bottles and is unchanged in its pairs.
+  - P45_06's SUNA calibration was refitted on every run (`fit`): 0.880 / -0.50 (26 of 27 bottles) against 0.886 /
+    -0.59 before, moving every `no3_qc` by new = 1.0071 x old - 0.109 uM. It is now `adopted` at those values, so it
+    changes only when restated. `_audit/suna/P45_06__suna_calibration_stats.csv` (26 Oct, n 7) is not what step03
+    applies.
+  - `combine_readable_profiles.py` had not been run since 20 Nov 2026, so the combined tables lacked the regained
+    depths; it is run after the readable tables (README section 4, row 12).
+  The P45_07 response and bottle-depth results were rechecked on the reprocess (README section 6): best bottle depth
+  offset -2.0 m (90% interval over casts -2.5 to -1.0 m, 50 bottles; -1.5 m before), the same slow casts, idle time
+  against tau rho +0.48 with depth held fixed (p = 0.010), and the time-or-flushing question still undetermined.
+  The local baseline was re-frozen after these checks.
 - `tools/compare_products.py` matches bin-averaged .cnv files (1 m and 1 s) bin for bin: their pressure and time are
   means that move when a bin's scans change, so as keys they reported whole files as added and removed.
 - The Sea-Bird PSA files in `psa/` are tracked in git (`.gitignore` no longer ignores `*.psa`; the derived

@@ -40,8 +40,8 @@ Both cruises used the same instruments under the same `19-8460.xmlcon` (`docs/PR
 
 | | P45_06 | P45_07 |
 |---|---|---|
-| Calibration mode (`metadata/suna_calibration.json`) | fit, from this cruise's bottles | adopted |
-| a1 (gain), a0 (offset) | 0.886, -0.59 uM (27 bottles; S2 20 m flagged) | 0.880, -0.04 uM (Dec 2026; 0.89, -0.39 before) |
+| Calibration mode (`metadata/suna_calibration.json`) | adopted (11 Dec 2026), from step03's own fit to this cruise's bottles | adopted |
+| a1 (gain), a0 (offset) | 0.880, -0.50 uM (11 Dec 2026 reprocess: 26 of 27 bottles, 20 below 2 uM, 2 at 2 to 8, 4 above 8; S2 20 m flagged); 0.886, -0.59 before | 0.880, -0.04 uM (Dec 2026; 0.89, -0.39 before) |
 | Homogeneous-layer fit (bottles where down- and up-cast agree within 2 uM) | 0.862, -0.52 (13 bottles, 4 above 2 uM) | 0.891, -0.40 without cast 15 (5 bottles); 0.957, -0.53 with it (depths as logged) |
 | The same fit on clock-corrected depths (Dec 2026) | 0.854, -0.65, R2 0.966 (14 bottles, 5 above 2 uM; clock offset -5 s, assumed) | 0.880 (95% CI 0.821 to 0.939), -0.04 (-0.55 to +0.47), R2 0.978 (24 bottles, 13 above 2 uM; leave-one-out gain 0.869 to 0.915) |
 | step02b (lag-aware) | down-cast fit 0.839 | 52 bottles: lag-free 0.878 (95% CI 0.814 to 0.941), lag-corrected 0.908 (0.843 to 0.974) |
@@ -49,7 +49,10 @@ Both cruises used the same instruments under the same `19-8460.xmlcon` (`docs/PR
 | Flagged bottles | S2 20 m | cast 30, 79 m (probably water from about 30 m) |
 
 **Why the modes differ.** P45_06's down- and up-casts agree closely enough that a fit through all its bottles is
-sound, and the homogeneous-layer check moves it by less than its own uncertainty. On P45_07 the up-casts read up to
+sound, and the homogeneous-layer check moves it by less than its own uncertainty. Its calibration was refitted on
+every run (`fit`), so any upstream change moved it: the 11 Dec 2026 reprocess (new Section start, full 1 s record)
+gave 0.880 / -0.50 against 0.886 / -0.59, which moved every `no3_qc` by new = 1.0071 x old - 0.109 uM. That fit is
+now adopted, so the calibration changes only when it is restated. Its gain rests mostly on the 4 bottles above 8 uM. On P45_07 the up-casts read up to
 16 uM above the down-casts in the nitracline, so a depth-matched fit through all bottles mixes lag into the gain;
 its calibration is stated instead, and supported by step02b and by P45_06 (same SUNA).
 
@@ -125,7 +128,7 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   32% to 18%; 6.87 to 3.90 uM; lower on 5 of 5 casts (p = 0.06); legs 5.0 to 3.4 m apart; tau 4.9 s over 10 casts
   (90% interval 1.5 to 7.4 s), 6.5 s on the 6 casts with a nitracline. Its speeds span only a factor of 1.2. P45_06's clock-corrected homogeneous-layer fit, 0.854 / -0.65 (14 bottles), is
   3.6% below its stated 0.886 in gain; |down - up| at its bottles fell from a median 1.04 to 0.72 uM (smaller at 18
-  of 23, larger at 4; sign test p = 0.004). Its stated `fit` calibration is kept.
+  of 23, larger at 4; sign test p = 0.004). Its calibration stays the all-bottle fit, adopted on 11 Dec 2026 (0.880 / -0.50; see the table above).
 - **The field gain disagrees with the factory check (open).** Sea-Bird's saltwater verification of the SUNA
   (20 Aug 2025) read -0.03 uM in pure water, 1.79 uM in nitrate-free seawater and 41.83 uM in a 40 uM standard: a
   gain of (41.83 - 1.79) / 40 = 1.00. Against the bottles the SUNA reads 0.85 to 0.89 on both cruises, about 11%
@@ -150,7 +153,7 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   Two of them are among the slow casts (P45_07 cast 14; P45_06 cast 07; P45_06 cast 05, also slow, had no break),
   and cast 20 was not. Taking the SUNA out of the
   water and back in mid-cast could leave air or surface water in the open path, but three casts cannot show that.
-- **Section cut the top of many down-casts (found Dec 2026; fixed in code, products pending a step01 rerun).**
+- **Section cut the top of many down-casts (found Dec 2026; fixed, all three cruises rerun 11 Dec 2026).**
   The old start walked back from the deepest scan while the package kept descending and, if that covered under
   5 s or 10 dbar, fell back to the 8 dbar crossing. Per cast (L1/CTD/Section against the full record): P45_06 9 of
   11 casts start at 7.9 to 8.0 dbar (the other two at 1.7 and 1.9); P45_07 14 of 31 at 7.8 to 8.0, three shallow
@@ -164,7 +167,13 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   a bottom stall, heave, a mid-water loop, no soak, a soak with no return and a shallow cast with a soak. The dry run
   (`tools/section_onset_dryrun.py`) reproduces every current Section start with the old rule (52 casts, P45_06 to
   P45_08); the casts that started near 8 dbar or mid-water start at 0.6 to 4.6 dbar with the new rule; P45_06 cast 05 descended to 64 dbar, came back
-  near the surface and descended again, and its section is the second descent.
+  near the surface and descended again, and its section is the second descent. After the rerun the regained depths
+  agree down against up about as well as the 10 dbar below the old start (`tools/near_surface_legs_check.py`):
+  the regained band's median |down - up| per 1 dbar bin is the larger on 18 of 32 casts for temperature and 15 of 32
+  for salinity (per-cruise sign tests p 0.51 to 1). The comparison leans against the regained band, which is shallower
+  and usually in stronger gradients. Against the products before it (P45_06, `tools/compare_products.py`), the
+  Sea-Bird stages to Filter are identical; Section, Loop Edit and Derive gain 1853 scans at the top, lose 5, and
+  differ in no shared value but one Loop Edit flag on cast 01's new first scan.
 - **Onboard nitrate, not re-derived.** The onboard nitrate was computed with `SNA2503E.cal`, which is not in hand.
   The bottle correction absorbs the mean temperature and salinity bias, so the corrected product is usable, but a
   Sakamoto TCSS re-derivation is deferred until that file is retrieved.
