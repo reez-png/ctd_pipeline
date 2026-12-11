@@ -2010,6 +2010,13 @@ try:
         ensure_bottle_datcnv_psa()   # make/confirm 01_datcnv_bottles.psa before validation
     module_validation_df = validate_processing_setup()
     preflight = module_validation_df.copy()
+    # Settings the later steps depend on (docs/PROCESSING_PARAMETERS.md): the 1 s Bin Average keeps every second,
+    # the 1 m one excludes Loop Edit's flags. A PSA saved otherwise stops the run here (suncat.sbe.psa_settings).
+    from suncat.sbe.psa_settings import check as _check_psa_settings
+    _psa_problems = _check_psa_settings(PSA_ROOT)
+    if _psa_problems:
+        raise RuntimeError("PSA settings differ from docs/PROCESSING_PARAMETERS.md:\n  " + "\n  ".join(_psa_problems)
+                           + "\nOpen the PSA in SBE Data Processing, set it as documented, Save, and rerun.")
 
     write_validation_report(
         output_root=OUTPUT_ROOT,

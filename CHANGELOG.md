@@ -20,6 +20,12 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
   Tests: tests/test_reprocess_tools.py.
 
 ### Changed
+- The Sea-Bird PSA files in `psa/` are tracked in git (`.gitignore` no longer ignores `*.psa`; the derived
+  `01_datcnv_bottles.psa` and GUI `.bak_` copies stay out). step01's preflight stops if `08d_binavg_1s_full.psa`
+  excludes bad scans or keeps fewer than every second, or `08b_binavg_1m_down.psa` does not exclude them
+  (`suncat.sbe.psa_settings`). Between 26 Sep and 27 Oct 2026 the 1 s PSA was saved with "Exclude scans marked
+  bad" and 2 scans per bin; P45_07 (27 Oct), P45_08 (9 Dec) and P45_06's Dec rerun were binned so. Tests:
+  tests/test_psa_settings.py.
 - `tools/section_onset_dryrun.py` says which rule made each current Section file (`made_by`); it warns only when a
   file matches neither. `tools/compare_products.py` reports a file it cannot read as a table instead of stopping.
 - Section (step01) starts each cast at the final descent from near the surface (`suncat.section.final_descent_start`).
