@@ -278,13 +278,16 @@ difference (step00d), and soak against no-soak near-surface quality (step00e, `s
 
 | | P45_06 | P45_07 | P45_08 |
 |---|---|---|---|
-| SUNA Stage 3 (`N_QC = (N - a0) / a1`) | fit: a1 0.886, a0 -0.59 (27 bottles) | adopted (Dec 2026): a1 0.880, a0 -0.04 (the homogeneous-layer fit below) | bottles not back; onboard values stated as provisional |
+| SUNA Stage 3 (`N_QC = (N - a0) / a1`) | adopted (11 Dec 2026): a1 0.880, a0 -0.50, step03's fit to 26 of 27 bottles (0.886, -0.59 before) | adopted (Dec 2026): a1 0.880, a0 -0.04 (the homogeneous-layer fit below) | bottles not back; onboard values stated as provisional |
 | Chlorophyll (`.cnv value = offset + gain x chl-a`) | gain 1.123, offset -0.002, R2 0.67, n 15 | gain 0.515, offset +0.189, R2 0.95, n 18 | not yet |
 | SUNA clock offset (added to SUNA time) | -5 s (assumed) | -16 s (water entry) | -6.5 s (water entry; see below) |
 | SUNA homogeneous-layer fit on clock-corrected depths (Dec 2026) | a1 0.854, a0 -0.65, R2 0.966, 14 bottles (as logged: 0.862, -0.52, 13) | a1 0.880 (95% CI 0.821 to 0.939), a0 -0.04, R2 0.978, 24 bottles (as logged: 6) | |
 | SUNA response time tau, median over casts (step02b, clock-corrected) | 7.2 s (90% interval 2.6 to 10.4) | 5.9 s (4.5 to 8.7) | 4.9 s (1.5 to 7.4) over 10 casts; 6.5 s on the 6 with a nitracline |
 | 2 dbar bins with down and up more than 2 uM apart, as logged to clock-corrected (step02c, onboard scale) | 36% to 21% | 69% to 36% | 32% to 18% |
-| Gridded 1 dbar bins with down and up more than 2 uM apart (step08, calibrated) | 30% (not rerun Dec 2026) | 42% (41.5% under the old 0.89 gain: those frames already carried the clock) | not gridded (no bottles) |
+| Gridded 1 dbar bins with down and up more than 2 uM apart (step08, calibrated) | 30% | 42% (41.5% under the old 0.89 gain: those frames already carried the clock) | not gridded (no bottles) |
+
+The rows from the clock offset down come from the runs before the 11 Dec 2026 reprocess (new Section start, full
+1 s record). The P45_07 response and bottle-depth results below were rechecked on it.
 
 What the cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/VALIDATION.md):
 
@@ -300,21 +303,25 @@ What the cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/V
 - **What remains is a short response, slow on a few casts.** After the clock, a first-order response with a median
   tau of 5.9 s (IQR 3.0 to 9.7 s, 31 casts) removes 84% of the down/up misfit (step02b; P45_06: 7.2 s, 74%; P45_08: 6.5 s on its 6 casts with a nitracline, none slow). Four P45_07 casts are slow (01, 09,
   10, 14: 20 to 47 s); slow casts went with deep casts and long time out of the water before the cast (Spearman rho
-  +0.66 with idle time, +0.51 with depth held fixed), and the slowness lasts through the cast, so it is not a
+  +0.60 with idle time, p = 0.001, 29 casts; +0.48 with depth held fixed, p = 0.010; 11 Dec 2026 reprocess), and the slowness lasts through the cast, so it is not a
   transient at immersion. Observational: the cause is not identified. A 6 s response is enough to keep a third of
   the bins flagged: at 0.5 m/s each leg trails by about 3 m, so in a nitracline of 1 uM per metre the legs sit
   several uM apart. The gridded nitrate is the down-cast.
 - **Whether remounting the SUNA would help is not answered by these data.** A flushing response (water replaced per
   metre travelled, what remounting could change) shortens with lowering speed; a sensor's own time constant does not.
-  P45_07's casts were lowered at 0.41 to 0.67 m/s, and without the four slow casts at 0.52 to 0.67 m/s; over that
-  range the test cannot tell the two apart (slope of log tau on log speed -3.5, 95% CI -7.5 to +0.4, where 0 is a
-  time constant and -1 flushing; P45_06, 0.35 to 0.57 m/s: -1.9, -8.7 to +4.8; P45_08, 0.47 to 0.55 m/s: +0.1,
-  -9.2 to +9.4). All cruises so far used the same
+  P45_07's casts were lowered at 0.41 to 0.66 m/s, and without its five casts with tau above twice the median at
+  0.51 to 0.66 m/s; over that range the test cannot tell the two apart (slope of log tau on log speed -3.56, 95% CI
+  -7.81 to +0.68, 25 casts, where 0 is a time constant and -1 flushing; with the slow casts -4.75, -6.85 to -2.64,
+  steeper than either model, which is their depth and idle time riding on speed; 11 Dec 2026 reprocess; P45_06,
+  0.35 to 0.57 m/s: -1.9, -8.7 to +4.8, before it; P45_08, 0.48 to 0.62 m/s: -7.3, -15.8 to +1.3, 7 casts). All cruises so far used the same
   mounting. What the clock-first rerun does show is that the case for remounting, the 16 uM up/down split, was
   mostly the clock. A direct test needs casts lowered at
   clearly different speeds at one station, or with the other orientation.
-- **The bottles match water about 1.5 m shallower than their recorded depth** (P45_07, lag- and clock-corrected
-  profiles, best offset -1.5 m, 90% interval over casts -2.0 to -0.5 m, 42 bottles). Consistent with the Niskins
+- **The bottles match water about 2 m shallower than their recorded depth** (P45_07, lag- and clock-corrected
+  profiles, best offset -2.0 m, 90% interval over casts -2.5 to -1.0 m, 50 bottles on 21 casts, 11 Dec 2026
+  reprocess; -1.5 m, -2.0 to -0.5, 42 bottles before it). The offset was chosen on these bottles, so its fit is
+  optimistic; P45_08's bottles are the independent test. The SUNA clock left after its correction, -0.2 s (water-entry
+  interval -1.0 to +2.2 s), is worth at most about 1.3 m at these speeds, so the clock alone does not account for it. Consistent with the Niskins
   sitting above the CTD's pressure sensor; to be measured on the rosette.
 - **Three casts surfaced mid-cast** (151 to 202 s above 0.5 dbar; P45_07 casts 14 and 20, P45_06 cast 07), two of
   them among the slow casts (P45_07 14, P45_06 07): an observation, not yet a cause.
@@ -322,7 +329,9 @@ What the cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/V
   or, after a stall at the bottom, fell back to the 8 dbar crossing: 9 of P45_06's 11 casts, 14 of P45_07's 31 and
   4 of P45_08's 10 started at about 8 dbar, P45_07 cast 06 at 114.7 of 130.5 dbar and P45_08 cast 01 at 72.8 of
   88.7, and the shallow casts P45_07 24 to 26 from the first 5 dbar crossing, before their soak. Everything built on Section (Loop Edit, Derive, the 1 s and 1 m down-cast files, step07's chlorophyll
-  matches, step08's grid, the figures) lacks those depths until step01 is rerun with the new rule. P45_07's three
+  matches, step08's grid, the figures) lacked those depths until all three cruises were rerun with the new rule
+  on 11 Dec 2026; the regained depths agree down against up about as well as the water below them
+  (`docs/VALIDATION.md`). P45_07's three
   near-surface bottles with no SUNA frame within 2 m (casts 02, 07 and 23) are on casts that start at 8 dbar. The
   SUNA timing and calibration results above read the full CTD record and are not affected.
 - **The SUNA's field gain (0.85 to 0.89) disagrees with its factory saltwater check (1.00).** Open.
