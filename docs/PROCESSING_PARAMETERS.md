@@ -59,7 +59,7 @@ The SBE 55 ECO water sampler that fires the Niskins is not in the `.xmlcon`; on 
 | Loop Edit (alt) | `06b_loopedit_fixedmin.psa` | **Fixed minimum velocity 0.10 m/s** (rough-weather alternative), otherwise as above. |
 | Derive | `07_derive.psa` | `sal00` (practical salinity), `sigma-é00` (sigma-theta), `depSM` (depth, salt water), `potemp090C`, `sbox0Mm/Kg` (oxygen per kg); `svCM` (sound velocity) on P45_06 only. |
 | Bin Average (science) | `08b_binavg_1m_down.psa` | 1 dbar **pressure** bins (`binavg_bintype = decibars`; step08's gridder requires it), **downcast only** (exclude scans marked bad → upcast dropped via Loop Edit flags). |
-| Bin Average (SUNA) | `08d_binavg_1s_full.psa` | 1 s time bins, **full cast** (for SUNA time-matching). |
+| Bin Average (SUNA) | `08d_binavg_1s_full.psa` | 1 s time bins, **full cast** (for SUNA time-matching), exclude scans marked bad **off**, minimum scans per bin **1**: every second is kept, holds and bottle stops included, because the SUNA merge and step03 take each frame's temperature, salinity and pressure from the nearest second. P45_06's 1 s files of Sep 2026 were made so; its Dec 2026 rerun found the PSA set to exclude bad scans with 2 scans per bin, which left holes across moving stretches (`tools/check_sbe_settings.py` reports the setting per file). |
 
 ## Bottle mode (APPLY_BOTTLES = True)
 
