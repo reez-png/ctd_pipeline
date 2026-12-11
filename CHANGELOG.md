@@ -43,6 +43,12 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
     -0.59 before, moving every `no3_qc` by new = 1.0071 x old - 0.109 uM. It is now `adopted` at those values, so it
     changes only when restated. `_audit/suna/P45_06__suna_calibration_stats.csv` (26 Oct, n 7) is not what step03
     applies.
+  - P45_07 casts 01, 12, 17 and 28, the four without an `.afm`, were converted on 27 Oct with the June 2026 backup
+    Data Conversion PSA, which applies the oxygen tau correction (`datcnv_ox_tau_correction = yes` in their headers);
+    the other 27 casts used the bottle PSA, without it. Since the fallback fix of 2 Dec (the same fault on P45_08) all
+    31 convert without it: only `sbeox0Mm/L` moves on those four, by up to 15 to 49 umol/L at single scans. The June
+    backups are moved out of `psa/`, and `psa/01_datcnv.psa` is tracked as the source step01 derives both Data
+    Conversion PSAs from.
   - `combine_readable_profiles.py` had not been run since 20 Nov 2026, so the combined tables lacked the regained
     depths; it is run after the readable tables (README section 4, row 12).
   The P45_07 response and bottle-depth results were rechecked on the reprocess (README section 6): best bottle depth
