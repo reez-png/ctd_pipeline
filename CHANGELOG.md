@@ -6,6 +6,11 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 ## [Unreleased] - Nov 2026
 
 ### Added
+- `suncat.sbe.afm` reads an SBE 55 auto-fire log and counts the firings DatCnv can place in the cast (a nonzero scan
+  field or recorded scan lines). step01 processes a cast profile-only, with a NOTE saying why, when its `.afm` has
+  none: P45_07_CTD_05.afm lists six 'user cmd' records at one second (16:49:44, 5 s before the SBE 55 status was
+  read for the upload), each with scan field 0 and blank scan lines, and its bottle mode ended in "Bottle Summary
+  FAILED". No bottle sample comes from that cast. Tests: tests/test_afm.py.
 - `tools/check_sbe_settings.py CRUISE`: the Bin Average settings (exclude bad scans, minimum scans per bin), Sea-Bird
   version and dates in each 1 s and 1 m file's header, casts grouped by settings, with the expected setting flagged.
 - step03 leaves a SUNA frame's temperature, salinity and pressure empty when the nearest CTD 1 s record is more

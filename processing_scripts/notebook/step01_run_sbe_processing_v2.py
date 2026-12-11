@@ -1355,7 +1355,9 @@ def prepare_no_space_work_folder(inventory: pd.DataFrame, clean_existing_work_fo
             afm_src_path = Path(afm_src)
             n_firings = afm_firing_count(afm_src_path) if afm_src_path.exists() else 0
             if afm_src_path.exists() and n_firings == 0:
-                print(f"NOTE: {afm_src_path.name} holds no bottle firings (SBE 55 status header only); "
+                from suncat.sbe.afm import describe_unusable
+                _why = describe_unusable(afm_src_path) or "no bottle firings (SBE 55 status header only)"
+                print(f"NOTE: {afm_src_path.name} holds {_why}; "
                       f"{cast_id} is processed profile-only. If bottles were closed on this cast, their depths "
                       f"must come from the sampling log (build_bottle_table.py).")
             if afm_src_path.exists() and n_firings > 0:
@@ -1985,17 +1987,13 @@ def find_afm_for_cast(hex_path: Path) -> Optional[Path]:
 
 
 def afm_firing_count(afm_path: Path) -> int:
-    """Number of bottle-firing records in an .afm: the lines after '*END*' that start with a bottle number.
+    """Number of firings in an .afm that DatCnv can place in the cast (suncat.sbe.afm).
 
-    SeatermAF writes the SBE 55 status as '*' header lines, then '*END*', then one line per firing, e.g.
-    '1  1   04 Dec 2026 10:02:36  confirmed   13.8  1510'. An .afm uploaded when the SBE 55 had recorded nothing
-    (P45_08_CTD_09: 437 bytes, header only) makes bottle-mode DatCnv stop without writing anything."""
-    lines = afm_path.read_bytes().decode("latin-1").splitlines()
-    try:
-        end = next(i for i, ln in enumerate(lines) if ln.strip().upper() == "*END*")
-    except StopIteration:
-        return 0
-    return sum(1 for ln in lines[end + 1:] if re.match(r"^\s*\d+\s+\d+\s", ln))
+    A firing needs scan data: P45_07_CTD_05.afm lists six 'user cmd' records at one second, each with scan field 0
+    and blank scan lines, and DatCnv wrote no .ros. An .afm with no records (P45_08_CTD_09, status header only)
+    makes bottle-mode DatCnv stop without output. Either way the cast is processed profile-only."""
+    from suncat.sbe.afm import usable_firing_count
+    return usable_firing_count(afm_path)
 
 
 # ==========================================================================
