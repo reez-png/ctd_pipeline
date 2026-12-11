@@ -31,10 +31,10 @@ _audit/
 *.hdr
 *.sed
 
-# Sea-Bird PSA setup files - not tracked (local configuration).
-# Ignore the whole psa/ folder and both cases, so nothing in it can be committed.
-*.psa
-*.PSA
+# Sea-Bird PSA setup files ARE tracked (Dec 2026): a setting changed in one, unseen, left holes in the 1 s CTD
+# record for two cruises. They hold settings and file paths, no cruise data. step01 derives 01_datcnv_bottles.psa
+# at preflight and the GUI writes .bak_ copies; those stay out.
+psa/01_datcnv_bottles.psa
 
 # Tabular data files ANYWHERE (not only under cruises/). A public repo is unforgiving,
 # so ignore every spreadsheet/table by default and force-keep only templates below.
