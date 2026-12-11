@@ -35,7 +35,6 @@ _audit/
 # Ignore the whole psa/ folder and both cases, so nothing in it can be committed.
 *.psa
 *.PSA
-psa/
 
 # Tabular data files ANYWHERE (not only under cruises/). A public repo is unforgiving,
 # so ignore every spreadsheet/table by default and force-keep only templates below.
@@ -118,3 +117,4 @@ cruises/*/metadata/suna_calibration.json
 !cruises/_EXAMPLE/metadata/suna_calibration.json
 !cruises/_EXAMPLE/metadata/stations.csv
 !cruises/_TEMPLATE/metadata/stations_TEMPLATE.csv
+psa/*.bak_*
