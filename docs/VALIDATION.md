@@ -38,6 +38,9 @@ Both cruises used the same instruments under the same `19-8460.xmlcon` (`docs/PR
 
 ### SUNA nitrate (step03, Stage 3 of Zheng et al. 2024: `N_QC = (N - a0) / a1`)
 
+Both cruises below were calibrated on their own bottles. P45_08's bottles are the first out-of-sample test; what
+they are expected to show was written down before they arrived: [`P45_08_PREDICTIONS.md`](P45_08_PREDICTIONS.md).
+
 | | P45_06 | P45_07 |
 |---|---|---|
 | Calibration mode (`metadata/suna_calibration.json`) | adopted (11 Dec 2026), from step03's own fit to this cruise's bottles | adopted |

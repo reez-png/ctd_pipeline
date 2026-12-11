@@ -6,6 +6,8 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 ## [Unreleased] - Nov 2026
 
 ### Added
+- `docs/P45_08_PREDICTIONS.md`: the SUNA gain, offset, bottle depth offset and lag-correction results expected for
+  P45_08, with what counts as a miss, written before its bottle nitrate arrived; a results table to fill in.
 - `suncat.sbe.afm` reads an SBE 55 auto-fire log and counts the firings DatCnv can place in the cast (a nonzero scan
   field or recorded scan lines). step01 processes a cast profile-only, with a NOTE saying why, when its `.afm` has
   none: P45_07_CTD_05.afm lists six 'user cmd' records at one second (16:49:44, 5 s before the SBE 55 status was
