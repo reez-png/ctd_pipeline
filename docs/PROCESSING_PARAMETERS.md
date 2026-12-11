@@ -50,14 +50,14 @@ The SBE 55 ECO water sampler that fires the Niskins is not in the `.xmlcon`; on 
 
 | Stage | PSA | Parameters |
 |-------|-----|------------|
-| DatCnv | `01_datcnv.psa` | Output vars (as named in the `.cnv`): `timeS`, `prdM` (strain-gauge pressure), `tv290C` (ITS-90), `c0S/m`, `flECO-AFL` and `flECO-AFL1` (ECO channels 1 and 3, see below), `CStarAt0`, `par/sat/log`, `sbeox0V`, `sbeox0Mm/L`. The ECO's channel 2 (700 nm backscatter, `TurbidityMeter` in the `.xmlcon`) is not selected, so it is in the `.hex` but in no `.cnv`. **O2: Tau correction OFF, hysteresis ON, window 2 s.** Descent-rate window 2 s. Nominal lat/lon 5 / 0. Full cast (down+up), no binning. |
+| DatCnv | `01_datcnv.psa` | Output vars (as named in the `.cnv`): `timeS`, `prdM` (strain-gauge pressure), `tv290C` (ITS-90), `c0S/m`, `flECO-AFL` and `flECO-AFL1` (ECO channels 1 and 3, see below), `CStarAt0`, `par/sat/log`, `sbeox0V`, `sbeox0Mm/L`. The ECO's channel 2 (700 nm backscatter, `TurbidityMeter` in the `.xmlcon`) is not selected, so it is in the `.hex` but in no `.cnv`. **O2: Tau correction OFF, hysteresis ON, window 2 s.** (Before the December 2026 rerun, P45_07 casts 01, 12, 17 and 28, which have no `.afm`, had been converted with tau ON; the rerun applies tau OFF to every cast.) Descent-rate window 2 s. Nominal lat/lon 5 / 0. Full cast (down+up), no binning. |
 | Filter | `05_filter.psa` | Low-pass A = **1.0 s** on **pressure**; Low-pass B = **0.5 s** on **temperature** and **conductivity**. All other channels: no filter. |
 | Align CTD | `02_alignctd.psa` | Temperature **+0.5 s**; conductivity **0 s**; SBE 43 oxygen **+5 s**. (19plus V2 row.) |
 | Cell Thermal Mass | `04_celltm.psa` | alpha (thermal anomaly amplitude) **0.03**; 1/beta (time constant) **7.0**. *(OPEN, see below.)* |
 | Section | *(none: Python)* | Motion-based descent onset; remove leading surface soak + equilibration dip, keep downcast + upcast. Onset threshold 0.10 db over ~1 s; surface-skip 8 db; degeneracy fallback to surface crossing. CRLF preserved; `# nvalues` updated. |
 | Loop Edit | `06a_loopedit_percentmean.psa` (default) | **Percent of mean speed**, window **3 s**, **20 %**, minimum velocity **0.10 m/s**, surface soak removal **off**, exclude scans marked bad **on**. |
 | Loop Edit (alt) | `06b_loopedit_fixedmin.psa` | **Fixed minimum velocity 0.10 m/s** (rough-weather alternative), otherwise as above. |
-| Derive | `07_derive.psa` | `sal00` (practical salinity), `sigma-é00` (sigma-theta), `depSM` (depth, salt water), `potemp090C`, `sbox0Mm/Kg` (oxygen per kg); `svCM` (sound velocity) on P45_06 only. |
+| Derive | `07_derive.psa` | `sal00` (practical salinity), `sigma-é00` (sigma-theta), `depSM` (depth, salt water), `potemp090C`, `sbox0Mm/Kg` (oxygen per kg). Before the December 2026 rerun, P45_06's products also carried `svCM` (sound velocity) from an earlier Derive setup; the rerun removed it, so no cruise has it now (nothing downstream uses it). |
 | Bin Average (science) | `08b_binavg_1m_down.psa` | 1 dbar **pressure** bins (`binavg_bintype = decibars`; step08's gridder requires it), **downcast only** (exclude scans marked bad → upcast dropped via Loop Edit flags). |
 | Bin Average (SUNA) | `08d_binavg_1s_full.psa` | 1 s time bins, **full cast** (for SUNA time-matching). |
 
