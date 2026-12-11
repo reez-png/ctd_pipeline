@@ -59,6 +59,7 @@ def test_dryrun_reports_old_and_new_starts(tmp_path):
     assert T.loc["ZZ_01_CTD_01", "old"] > 60 and T.loc["ZZ_01_CTD_01", "new"] < 1.6
     assert 7.5 < T.loc["ZZ_01_CTD_02", "old"] < 8.0 and T.loc["ZZ_01_CTD_02", "new"] < 1.6
     assert (T["now"] - T["old"]).abs().max() < 0.05                  # the old rule reproduces the Section files
+    assert (T["made_by"] == "old rule").all()
     assert (T["note"].fillna("") == "").all() and (T["floor"].fillna("") == "").all()
     assert 4.9 < T.loc["ZZ_01_CTD_03", "old"] < 5.3 and T.loc["ZZ_01_CTD_03", "new"] < 1.6
     assert T.loc["ZZ_01_CTD_03", "new_scan"] > T.loc["ZZ_01_CTD_03", "old_scan"] + 60 * FS   # after the soak

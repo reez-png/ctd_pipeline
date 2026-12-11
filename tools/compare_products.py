@@ -139,7 +139,11 @@ def main() -> int:
         tgt = B1 / rel
         if not tgt.exists():
             g["missing"] += 1; rows.append(dict(file=rel.as_posix(), note="missing after")); continue
-        r = compare(f, tgt)
+        try:
+            r = compare(f, tgt)
+        except Exception as e:                               # a readable table with header lines, a figure CSV...
+            rows.append(dict(file=rel.as_posix(), note=f"not compared: {type(e).__name__}: {str(e)[:80]}"))
+            print(f"{rel.as_posix()}  not compared ({type(e).__name__}: {str(e)[:80]})"); continue
         g["added"] += r["added"]; g["removed"] += r["removed"]
         g["changed"] += bool(r["moved"]); g["cols"] += bool(r["new_cols"] or r["gone_cols"])
         rows.append(dict(file=rel.as_posix(), key=r["key"], before=r["n_before"], after=r["n_after"],

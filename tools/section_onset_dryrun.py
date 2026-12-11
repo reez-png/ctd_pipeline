@@ -6,6 +6,7 @@
 For every cast it reads the file Section reads (the Cell TM output, else the stage before it) and prints:
     p_max        the cast's deepest pressure (dbar, smoothed over 1 s)
     now          where the current Section file starts (L1/CTD/Section), as processed
+    made_by      which rule that start matches: "old rule", "new rule" or "neither"
     old          the old rule recomputed (suncat.section.legacy_descent_onset); it should equal `now`
     new          the new rule (suncat.section.final_descent_start)
     regained     old minus new (dbar of down-cast the new rule keeps that the old one cut)
@@ -128,8 +129,10 @@ def dryrun(cruise: str, make_plots: bool = False) -> pd.DataFrame:
                          new=round(float(p[new]), 1), regained=round(float(p[old] - p[new]), 1), stop=info["stop"],
                          soak=round(info["soak_db"], 1) if np.isfinite(info["soak_db"]) else np.nan,
                          rise=round(info["largest_rise_db"], 1), floor=floor_note, old_scan=old, new_scan=new, input=src.name,
-                         note="" if not np.isfinite(now) or abs(now - p[old]) < 0.05 else
-                              "old rule recomputed differs from the Section file: was step01 run with other settings?"))
+                         made_by="" if not np.isfinite(now) else "new rule" if abs(now - p[new]) < 0.05 else
+                                 "old rule" if abs(now - p[old]) < 0.05 else "neither",
+                         note="" if not np.isfinite(now) or min(abs(now - p[old]), abs(now - p[new])) < 0.05 else
+                              "the Section file matches neither rule: was step01 run with other settings?"))
         if make_plots:
             (out_dir / "section_onset").mkdir(parents=True, exist_ok=True)
             plot(cast, p, fs, old, new, info, out_dir / "section_onset" / f"{cast}.png")
@@ -149,7 +152,7 @@ def main() -> int:
         print(f"\n{cruise}: Section start, old rule against new (dbar; reads only)")
         if T.empty:
             print("  no casts found"); continue
-        cols = ["cast", "p_max", "now", "old", "new", "regained", "stop", "soak", "rise", "floor"]
+        cols = ["cast", "p_max", "now", "made_by", "old", "new", "regained", "stop", "soak", "rise", "floor"]
         with pd.option_context("display.width", 160, "display.max_columns", 20):
             print(T[[c for c in cols if c in T]].to_string(index=False))
         if "regained" not in T:
