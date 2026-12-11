@@ -20,6 +20,8 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
   Tests: tests/test_reprocess_tools.py.
 
 ### Changed
+- `tools/compare_products.py` matches bin-averaged .cnv files (1 m and 1 s) bin for bin: their pressure and time are
+  means that move when a bin's scans change, so as keys they reported whole files as added and removed.
 - The Sea-Bird PSA files in `psa/` are tracked in git (`.gitignore` no longer ignores `*.psa`; the derived
   `01_datcnv_bottles.psa` and GUI `.bak_` copies stay out). step01's preflight stops if `08d_binavg_1s_full.psa`
   excludes bad scans or keeps fewer than every second, or `08b_binavg_1m_down.psa` does not exclude them

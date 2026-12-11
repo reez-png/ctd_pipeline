@@ -6,7 +6,9 @@
 
 Every .csv and .cnv under BEFORE is paired with the same relative path under AFTER (L1, L2 and L3 only; _audit and
 _figures are skipped). Rows are matched on a key, not by position, so added rows do not shift the rest:
-    .cnv   scan, else timeS / timeJ, else pressure (prdM) when unique (bin files), else row order
+    .cnv   the bin, for a bin-averaged file (its pressure or time is a mean that moves when the scans in a bin
+           change): round(prdM / bin size) for decibar bins, floor(timeS / bin size) for time bins;
+           else scan, else timeS / timeJ, else pressure (prdM) when unique, else row order
     .csv   time_utc (with suna_file or cast when needed to be unique), else pressure with cast, else row order
 For each file: rows before and after, rows only before (removed), rows only after (added) with their key range,
 and on the rows in both, the columns whose values moved (beyond rtol 1e-6, atol 1e-8) with the largest change and
@@ -39,7 +41,21 @@ def read_cnv(path: Path) -> pd.DataFrame:
         seen[n] = seen.get(n, 0) + 1
         cols.append(n if seen[n] == 1 else f"{n}#{seen[n]}")
     rows = [v for v in (NUM.findall(ln) for ln in body.splitlines() if ln.strip()) if len(v) == len(cols)]
-    return pd.DataFrame(np.array(rows, float) if rows else np.empty((0, len(cols))), columns=cols)
+    df = pd.DataFrame(np.array(rows, float) if rows else np.empty((0, len(cols))), columns=cols)
+    # A bin-averaged file's pressure and time are means of the scans in each bin, so they move when the scans
+    # in a bin change and cannot match rows. Key such a file on the bin itself: decibar bins are centred on
+    # multiples of the bin size, time bins start at them.
+    btype = re.search(r"#\s*binavg_bintype\s*=\s*(\w+)", head)
+    bsize = re.search(r"#\s*binavg_binsize\s*=\s*([0-9.]+)", head)
+    if btype and bsize and float(bsize.group(1)) > 0:
+        size, low = float(bsize.group(1)), {c.lower(): c for c in df.columns}
+        if btype.group(1).lower().startswith("decibar") and "prdm" in low:
+            df.insert(0, "_bin", np.round(df[low["prdm"]] / size).astype("int64"))
+        elif btype.group(1).lower().startswith("meter") and "depsm" in low:
+            df.insert(0, "_bin", np.round(df[low["depsm"]] / size).astype("int64"))
+        elif btype.group(1).lower().startswith("second") and "times" in low:
+            df.insert(0, "_bin", np.floor(df[low["times"]] / size).astype("int64"))
+    return df
 
 
 def read_any(path: Path) -> pd.DataFrame:
@@ -51,7 +67,7 @@ def read_any(path: Path) -> pd.DataFrame:
 def pick_key(df: pd.DataFrame, suffix: str) -> list[str]:
     low = {c.lower(): c for c in df.columns}
     if suffix == ".cnv":
-        options = [["scan"], ["times"], ["timej"], ["prdm"], ["prm"], ["prsm"]]
+        options = [["_bin"], ["scan"], ["times"], ["timej"], ["prdm"], ["prm"], ["prsm"]]
     else:
         t = next((low[k] for k in ("time_utc", "datetime_utc", "time", "timej") if k in low), None)
         p = next((low[k] for k in ("pressure_db", "pressure_dbar", "prdm", "pres", "depth_m") if k in low), None)
