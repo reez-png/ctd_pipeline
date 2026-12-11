@@ -38,7 +38,11 @@ def test_compare_products_keys_rows_and_reports_added_and_moved(tmp_path):
     (b0 / "L2/nitrate").mkdir(parents=True); (b1 / "L2/nitrate").mkdir(parents=True)
     q.iloc[3:].to_csv(b0 / "L2/nitrate/X_CTD_01_nitrate_QC.csv", index=False)
     q.to_csv(b1 / "L2/nitrate/X_CTD_01_nitrate_QC.csv", index=False)
+    for root in (b0, b1):                                    # a CSV that is not a plain table is reported, not fatal
+        (root / "L3/CTD/profiles_readable").mkdir(parents=True)
+        (root / "L3/CTD/profiles_readable/X_readable.csv").write_text("a,b,c\n1,2,3\n1,2,3,4\n")
     out = _run([REPO / "tools/compare_products.py", b0, b1])
+    assert "X_readable.csv  not compared (ParserError" in out
     assert "X_CTD_01_1s.cnv  [timeS]  rows 90 -> 100  added 10 (0 to 9)  removed 0" in out
     assert "moved: t090C: 1 rows, max |change| 0.5, at 50 to 50" in out
     assert "X_CTD_01_nitrate_QC.csv  [time_utc]  rows 17 -> 20  added 3" in out

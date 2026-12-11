@@ -6,6 +6,13 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 ## [Unreleased] - Nov 2026
 
 ### Added
+- `tools/check_sbe_settings.py CRUISE`: the Bin Average settings (exclude bad scans, minimum scans per bin), Sea-Bird
+  version and dates in each 1 s and 1 m file's header, casts grouped by settings, with the expected setting flagged.
+- step03 leaves a SUNA frame's temperature, salinity and pressure empty when the nearest CTD 1 s record is more
+  than 5 s away across a moving stretch (`suncat.ctdmatch.trusted`; a hold within 1 dbar still counts). P45_06's
+  Dec 2026 rerun, with a 1 s Bin Average that excluded Loop-Edit-flagged scans, gave CTD_04's up-cast frames at
+  90 dbar a pressure of 1.1 dbar from a second 320 s away. Tests: tests/test_ctdmatch.py,
+  tests/test_check_sbe_settings.py.
 - `tools/compare_products.py BEFORE AFTER`: a cruise's L1 to L3 products before and after a reprocessing, rows
   matched on a key (scan, time, or pressure for bin files), reporting rows added, removed and moved per file and
   folder. `tools/near_surface_legs_check.py CRUISE`: down against up per 1 dbar bin in the top 2 dbar, the depths
@@ -13,6 +20,8 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
   Tests: tests/test_reprocess_tools.py.
 
 ### Changed
+- `tools/section_onset_dryrun.py` says which rule made each current Section file (`made_by`); it warns only when a
+  file matches neither. `tools/compare_products.py` reports a file it cannot read as a table instead of stopping.
 - Section (step01) starts each cast at the final descent from near the surface (`suncat.section.final_descent_start`).
   The old start stopped at the first pause in the descent or fell back to the 8 dbar crossing after a bottom stall,
   cutting the top of most down-casts (P45_06: 9 of 11 casts at 8 dbar; P45_07 cast 06 from 114.7 of 130.5 dbar).
