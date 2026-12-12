@@ -28,6 +28,7 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
   Tests: tests/test_reprocess_tools.py.
 
 ### Changed
+- `tools/compare_products.py`: an empty cell on both sides of a text or flag column now counts as equal. Under pandas 3 the old comparison counted every such cell as moved, even between identical files; numeric columns were never affected. Text and flag columns reported as moved in comparisons before this fix may be this artefact (found by the agent's 12 Dec P45_06 sandbox reprocess). Tests in `tests/test_compare_products.py`.
 - All three cruises reprocessed on 11 Dec 2026 (new machine, SBE Data Processing 7.26.7.129) with the new Section
   start and the 1 s PSA restored to keep every second. Against the earlier products (P45_06, `tools/compare_products.py`):
   the Sea-Bird stages to Filter are identical; Section, Loop Edit and Derive gain 1853 scans at the top of the casts and

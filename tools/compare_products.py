@@ -128,7 +128,13 @@ def compare(before: Path, after: Path) -> dict:
                 d = np.abs(xv - yv)[~nan_x & ~nan_y & bad]
                 moved.append((c, int(bad.sum()), float(d.max()) if d.size else np.nan, span(both[bad])))
         else:
-            bad = (x.astype(str) != y.astype(str)).to_numpy()
+            # Text, flags and mixed columns. An empty cell on both sides is equal. pandas 3 keeps empty cells
+            # as NaN through astype(str), and NaN != NaN, so a plain string comparison counted every
+            # empty cell as moved, even between identical files.
+            mx, my = x.isna().to_numpy(), y.isna().to_numpy()
+            xs = np.array([str(v) for v in x.tolist()], dtype=object)
+            ys = np.array([str(v) for v in y.tolist()], dtype=object)
+            bad = (mx != my) | (~mx & ~my & (xs != ys))
             if bad.any():
                 moved.append((c, int(bad.sum()), np.nan, span(both[bad])))
     return dict(key="+".join(key) if key else "row order", n_before=len(a), n_after=len(b),
