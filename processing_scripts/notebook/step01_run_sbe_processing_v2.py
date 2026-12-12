@@ -12,6 +12,10 @@ HOW TO RUN
   4. Inspect printed tables and the files in <cruise>/_audit, then set RUN_SBE_COMMANDS = True
      and run again to actually process.
 
+  From a terminal or a script, the same three settings can be passed instead of edited:
+     python step01_run_sbe_processing_v2.py --cruise P45_06 [--bottles | --no-bottles] [--dry-run | --run]
+  Anything not passed keeps its value from this file (suncat.sbe.run_options).
+
 Flat top-to-bottom script: settings and helpers are at module level, identical scoping to the notebook.
 """
 
@@ -70,6 +74,10 @@ try:                                                   # Section's start rule (s
 except ImportError:                                    # suncat not installed: use the copy in the repo
     sys.path.insert(0, str(Path(_p) / "src"))
     from suncat.section import final_descent_start
+from suncat.sbe.run_options import parse_step01_args, check_cruise_folder
+
+# Options from the command line (suncat.sbe.run_options). With none given, the values set in this file apply.
+_CLI = parse_step01_args(sys.argv[1:])
 
 CTD_ROOT     = project_root()
 PSA_ROOT     = CTD_ROOT / "psa"
@@ -77,7 +85,9 @@ CRUISES_ROOT = CTD_ROOT / "cruises"
 
 # The cruise being processed. 05 = December 2025, 06 = April 2026.
 CRUISE_ID  = "P45_08"
-CRUISE_DIR = CRUISES_ROOT / CRUISE_ID
+if _CLI.cruise:                                        # --cruise overrides the line above
+    CRUISE_ID = _CLI.cruise
+CRUISE_DIR = check_cruise_folder(CRUISES_ROOT, CRUISE_ID)
 
 # --- Product folders for this cruise ----------------------------------------
 # Resolved by name from the layout registry (project_paths.PRODUCTS, docs/DATA_LEVELS.md), so they
@@ -167,6 +177,8 @@ SECTION_SHALLOW_FLOOR_DB = 5.0                       # on shallow casts, a start
 # source = Auto-Fire Module (.afm), producing <cast>.cnv (profile) AND <cast>.ros
 # (CTD data at each bottle firing). The profile chain is unchanged either way.
 APPLY_BOTTLES      = True   # <-- the toggle: with-afm (True) vs without-afm (False)
+if _CLI.bottles is not None:                           # --bottles / --no-bottles override the line above
+    APPLY_BOTTLES = _CLI.bottles
 RUN_BOTTLE_SUMMARY = True    # when APPLY_BOTTLES, also run Bottle Summary (.ros -> .btl);
                             # skipped gracefully (keeping .ros) if 10_bottlesum.psa is absent
 AFM_FILE_PATTERNS  = ["*.afm", "*.AFM"]
@@ -178,6 +190,11 @@ TEST_SINGLE_CAST_ONLY = False
 TEST_CAST_ID = "P45_06_CTD_01"
 
 RUN_SBE_COMMANDS = False          # dry run first; flip to True after log looks right
+if _CLI.run_sbe is not None:                           # --run / --dry-run override the line above
+    RUN_SBE_COMMANDS = _CLI.run_sbe
+if _CLI.any_given():
+    print(f"[step01] from the command line: CRUISE_ID={CRUISE_ID}, APPLY_BOTTLES={APPLY_BOTTLES}, "
+          f"RUN_SBE_COMMANDS={RUN_SBE_COMMANDS}, project root {CTD_ROOT}")
 STOP_ON_ERROR = False
 CLEAN_WORK_FOLDER_FIRST = True
 

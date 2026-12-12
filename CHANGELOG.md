@@ -6,6 +6,7 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 ## [Unreleased] - Nov 2026
 
 ### Added
+- step01 takes `--cruise`, `--bottles`/`--no-bottles` and `--run`/`--dry-run` from the command line (`suncat.sbe.run_options`), so a script can process a cruise without editing the file. With no options the file's values apply, as before. A cruise ID must be letters, digits and underscores and must name an existing folder under `cruises/`. First use: the sandbox reprocess job. Tests: tests/test_step01_run_options.py.
 - `docs/P45_08_PREDICTIONS.md`: the SUNA gain, offset, bottle depth offset and lag-correction results expected for
   P45_08, with what counts as a miss, written before its bottle nitrate arrived; a results table to fill in.
 - `suncat.sbe.afm` reads an SBE 55 auto-fire log and counts the firings DatCnv can place in the cast (a nonzero scan

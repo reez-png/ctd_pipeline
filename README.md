@@ -176,7 +176,7 @@ run command or a notebook default cannot change them silently:
 - [ ] `19-8460.xmlcon` and `SNA2503C.cal` in `metadata/calibration/` (or the cruise's `Instrument_Calibration_Files/`).
 - [ ] For bottle mode, each `.afm` beside its `.hex` with the same name, and `APPLY_BOTTLES` set for the cruise.
 - [ ] `suna_cast_map.csv` filled, and the bottle and chlorophyll tables in the template's columns.
-- [ ] step01 dry run first; the same `CRUISE_ID` in every step.
+- [ ] step01 dry run first; the same `CRUISE_ID` in every step. From a terminal, `python processing_scripts\notebook\step01_run_sbe_processing_v2.py --cruise P45_06 --dry-run` does the same without editing the file.
 
 ---
 
