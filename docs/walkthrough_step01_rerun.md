@@ -1,6 +1,6 @@
 # Walkthrough: rerun the .hex files on the new workflow, then check reproducibility
 
-**Cruise:** P45_06 - **Instrument:** SBE 19plus V2 (`19-8460.xmlcon`) - **Software:** SBE Data Processing v7.26.4
+**Cruise:** P45_06 - **Instrument:** SBE 19plus V2 (`19-8460.xmlcon`) - **Software:** SBE Data Processing v7.26.7
 
 This covers the two files:
 

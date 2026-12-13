@@ -224,6 +224,10 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   flags per bin (`chl_npq_risk`, `chl_npq_risk_par`).
 - **P45_07 lost the ECO from cast 13.** From cast 13 to 31 both ECO channels read exactly 0 counts: the CTD
   received nothing from the ECO, so 19 casts have no chlorophyll and the bottles of 12 of them cannot enter the fit.
+- **P45_08 lost the ECO on casts 01 to 07, and had it back from cast 08.** Casts 01 to 07 read the same constant
+  as P45_07's dead casts (-0.3966 mg/m3, the calibration's value for 0 counts). On board the cause was found to be
+  mismatched baud rates; after it was fixed and the ECO reseated on the rosette, casts 08 to 11 recorded normally
+  (DCM at 44.7 to 50.7 m). step05 reports no DCM on the dead casts (Dec 2026).
 - **The third ECO channel is not used.** `flECO-AFL1` is most likely the 435 nm chlorophyll channel, entered in the
   `.xmlcon` with a placeholder scale (10) and dark count (55). With particles (beam attenuation) held fixed, it
   follows the 470 nm chlorophyll on all 11 P45_06 casts (median partial rank correlation 0.60, against 0.14 for beam
