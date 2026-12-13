@@ -1,0 +1,4 @@
+cast_id,from_dbar,to_dbar,variables,reason
+# One row per known instrument problem. variables: "all", or column-name patterns separated by ";" (e.g. sal;sigma).
+# Save as ctd_bad_bins.csv in the cruise's metadata folder. Example (delete it):
+# P45_08_CTD_09,70.5,80,all,"bottom contact: sediment in the conductivity cell"

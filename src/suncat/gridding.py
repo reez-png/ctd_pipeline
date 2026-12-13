@@ -384,10 +384,14 @@ def grid_cast(cast_id: str, ctd: pd.DataFrame, meta: dict, nitrate: pd.DataFrame
 # ------------------------------------------------------------------ a cruise
 def grid_cruise(cruise_id: str, ctd_dir: Path, nitrate_dir: Path | None, chl_file: Path | None,
                 suna_l2_dir: Path | None, out_dir: Path | None, cfg: GridConfig | None = None,
-                positions: pd.DataFrame | None = None, response: dict | None = None):
+                positions: pd.DataFrame | None = None, response: dict | None = None,
+                bad_bins: pd.DataFrame | None = None):
     """Grid every cast that has a `<cast>_1m_down.cnv`. Returns (tables by cast, stats DataFrame).
     Writes `<cast>_L3_1m_down.csv` into out_dir when out_dir is given. response: {cast: (tau_s, slow)} from
-    suncat.suna_response.load_response, or None."""
+    suncat.suna_response.load_response, or None. bad_bins: suncat.qc.bad_bins.read_bad_bins of the cruise's
+    metadata, or None; the bins it names are blanked in every measured column, CTD, nitrate and chlorophyll alike,
+    with the reason in `bad_bin_reason`."""
+    from suncat.qc.bad_bins import mask_bad_bins
     cfg = cfg or GridConfig()
     chl = pd.read_csv(chl_file) if chl_file is not None and Path(chl_file).exists() else None
     tables, stats = {}, []
@@ -406,6 +410,7 @@ def grid_cruise(cruise_id: str, ctd_dir: Path, nitrate_dir: Path | None, chl_fil
         table, st = grid_cast(cast, ctd, meta, nf, chl, offset, cfg, position=pos,
                               response=(response or {}).get(cast))
         table.insert(0, "cruise_id", cruise_id)
+        table, _ = mask_bad_bins(table, cast, bad_bins, "pressure_db")
         tables[cast] = table
         stats.append(st.row())
         if out_dir is not None:

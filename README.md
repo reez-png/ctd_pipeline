@@ -124,7 +124,11 @@ cruises/<CRUISE_ID>/
 ```
 
 All of `L0` to `L3`, `_audit` and `_figures` are git-ignored. Of `metadata/`, only `suna_cast_map.csv` and the
-`*_TEMPLATE.csv` files are tracked.
+`*_TEMPLATE.csv` files are tracked. `metadata/ctd_bad_bins.csv` (optional, local like the rest) lists bins to blank for a known instrument
+problem, such as bottom contact: cast, pressure range, variables (`all` or name patterns) and the reason. step08,
+step04, step05 and step06 blank those bins where they read the 1 dbar files and write the reason beside them
+(`bad_bin_reason`, `Bad_bin_reason` in the readable tables); the Sea-Bird `.cnv` files are left as recorded.
+Template: `cruises/_TEMPLATE/metadata/ctd_bad_bins_TEMPLATE.csv`.
 
 ---
 

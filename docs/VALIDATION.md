@@ -177,6 +177,25 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   and usually in stronger gradients. Against the products before it (P45_06, `tools/compare_products.py`), the
   Sea-Bird stages to Filter are identical; Section, Loop Edit and Derive gain 1853 scans at the top, lose 5, and
   differ in no shared value but one Loop Edit flag on cast 01's new first scan.
+- **The top 2 dbar need no flag (Dec 2026).** `tools/near_surface_legs_check.py` compares down against up per
+  1 dbar bin. Across the 42 casts with a top bin (0 to 2 dbar; P45_08 cast 09 left out, below), the top bin
+  disagrees more than the cast's reference band (the 10 dbar below the old Section start) on 10 of 42 casts for
+  temperature (exact sign test p = 0.001; median |down - up| 0.043 against 0.083 degC) and 13 of 42 for salinity
+  (p = 0.020; 0.005 against 0.016 PSU): the surface layer agrees better, probably because it is well mixed and the
+  reference band sits in gradients. The top band is usually one bin against ten, and down and up are minutes
+  apart, so this is observational. Exceptions: on P45_07 casts 03, 07, 08, 15, 16 and 17 the top-bin salinity
+  disagreement exceeds three times the cast's reference (0.03 to 0.36 PSU; largest on casts 16 and 17); those top
+  bins are less certain, and are not blanked.
+- **P45_08 cast 09 touched the seafloor (blanked from 70.5 dbar).** The cast went to the bottom at about 71 dbar
+  (its maximum depth was set too deep). In the deepest down-cast bin (71.7 dbar) salinity reads 33.99 PSU against
+  35.75 to 35.80 above it, sigma-t 24.47 against 25.82 to 25.86, fluorescence 0.83 against 0.21 to 0.24 mg/m3 and
+  PAR 0.25 against 0.72 to 0.96; the bin above (71.0 dbar) already reads 0.05 PSU lower and its beam attenuation rises
+  (0.255 to 0.293 1/m), so both are blanked (`metadata/ctd_bad_bins.csv`, `all`, 70.5 to 80 dbar). Down against up,
+  its salinity differs by a median 1.36 PSU in the reference band (the other P45_08 casts at most 0.058) while its
+  temperature agrees (0.13 degC): consistent with sediment held in the conductivity cell after contact, so the
+  up-cast is the bad leg. That rests on the down-cast lying within the other P45_08 profiles above 70 dbar
+  (overlay figure), not on a direct check of the up-cast. Its `.afm` held no usable firings, so no bottle depends on
+  the up-cast.
 - **Onboard nitrate, not re-derived.** The onboard nitrate was computed with `SNA2503E.cal`, which is not in hand.
   The bottle correction absorbs the mean temperature and salinity bias, so the corrected product is usable, but a
   Sakamoto TCSS re-derivation is deferred until that file is retrieved.
