@@ -192,3 +192,23 @@ def test_blank_output_fields():
                        "OutputFile": "P45_06_CTD_01"}
     assert '<NameAppend value="" />' in text and '<CreateFile value="2" />' in text
     assert blank_output_fields(text)[1] == {}
+
+
+def test_cruise_mode_reads_positions_from_the_cast_summary(tmp_path, monkeypatch):
+    """P45_07 has a cast summary and no stations.csv; the export used to read stations.csv only, so its positions
+    came out blank while step06 and step08 found them (Dec 2026). Cruise mode now reads what they read."""
+    cruise = tmp_path / "cruises" / "P45_07"
+    src = cruise / "L2" / "CTD" / "Bottle"
+    src.mkdir(parents=True)
+    make_btl(src / "P45_07_CTD_02.btl", NAMES, [B1])
+    meta = cruise / "metadata"
+    meta.mkdir()
+    (meta / "P45_07_CTD_cast_summary.csv").write_text(
+        "cast,date_time_utc_start,latitude_start,longitude_start\n2,2026-07-29 11:43:00,5.494495,-0.002414\n",
+        encoding="utf-8")
+    monkeypatch.setenv("CTD_PIPELINE_ROOT", str(tmp_path))
+    assert _tool().main(["P45_07"]) == 0
+    with (src / "Pierre_CSV" / "P45_07_bottles_pierre.csv").open(encoding="utf-8") as f:
+        r = next(csv.DictReader(f))
+    assert (r["Latitude"], r["Longitude"]) == ("5.49449", "-0.00241")
+    assert r["position_source"] == "cast start position (P45_07_CTD_cast_summary.csv)"

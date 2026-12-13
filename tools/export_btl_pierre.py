@@ -83,6 +83,14 @@ def _avg(row: Dict[str, str], names: List[str]) -> tuple:
     return "", ""
 
 
+def pd_notna(v) -> bool:
+    """True for a finite number (read_cast_positions gives NaN for a missing or dropped fix)."""
+    try:
+        return math.isfinite(float(v))
+    except (TypeError, ValueError):
+        return False
+
+
 def read_stations(path: Optional[Path]) -> Dict[str, tuple]:
     """cast_id -> (lat, lon) from metadata/stations.csv (columns cast_id, lat_deg, lon_deg)."""
     if path is None or not path.exists():
@@ -108,10 +116,10 @@ def template_row(row: Dict[str, str], btl: BtlFile, ctx: dict) -> tuple:
     for col, names in DIRECT.items():
         out[col], _ = _avg(row, names)
 
-    # Position: the .btl's own NMEA fix, else stations.csv
+    # Position: the .btl's own NMEA fix, else the cruise's position table (the cast summary or stations.csv)
     pos, src = ctx["nmea"], "btl NMEA header"
     if pos is None and row["cast_id"] in ctx["stations"]:
-        pos, src = ctx["stations"][row["cast_id"]], "stations.csv"
+        pos, src = ctx["stations"][row["cast_id"]], ctx.get("stations_source", "stations.csv")
     if pos is not None:
         out["Latitude"], out["Longitude"] = f"{pos[0]:.5f}", f"{pos[1]:.5f}"
         prov["position_source"] = src
@@ -202,8 +210,10 @@ def notes_text(cruise: str, files: List[BtlFile], mapped: List[tuple], ctx: dict
         "Potential Temperature [C] 1": "Potemp090C not in the .btl; add it to Bottle Summary's derived variables",
         "DO [umol/kg] 1": "Sbox0Mm/Kg (or sigma-theta) not in the .btl; add it to Bottle Summary's derived variables",
         "DO saturation [%] 1": "Sbeox0PS not in the .btl; add it to Bottle Summary's derived variables",
-        "Latitude": "no NMEA fix in the .btl and no row in stations.csv (tools/make_stations_table.py <CRUISE> --write)",
-        "Longitude": "no NMEA fix in the .btl and no row in stations.csv (tools/make_stations_table.py <CRUISE> --write)",
+        "Latitude": "no NMEA fix in the .btl and no position for the cast in the cruise's cast summary or stations.csv "
+                    "(tools/make_stations_table.py <CRUISE> --write, then fill lat_deg and lon_deg)",
+        "Longitude": "no NMEA fix in the .btl and no position for the cast in the cruise's cast summary or stations.csv "
+                     "(tools/make_stations_table.py <CRUISE> --write, then fill lat_deg and lon_deg)",
         "Depth [m]": "no DepSM in the .btl and no latitude to compute it",
         "Beam Transmission [%}": "no CStarTr0 and no C-Star path length found",
     }
@@ -230,7 +240,9 @@ def main(argv=None) -> int:
     ap.add_argument("cruise", nargs="?", help="cruise id, e.g. P45_08 (reads its L2/CTD/Bottle)")
     ap.add_argument("--input", type=Path, help="a .btl file or a folder of them (instead of the cruise folder)")
     ap.add_argument("-o", "--output", type=Path, help="output folder (default: <input folder>/Pierre_CSV)")
-    ap.add_argument("--stations", type=Path, help="stations.csv (default: the cruise's metadata/stations.csv)")
+    ap.add_argument("--stations", type=Path, help="a stations.csv to use (default in cruise mode: the positions every "
+                    "other step uses, suncat.casts.read_cast_positions: the cruise's <CRUISE>_CTD_cast_summary.csv, "
+                    "else metadata/stations.csv)")
     ap.add_argument("--xmlcon", type=Path, help="instrument .xmlcon, for the C-Star path length if the .btl lacks it")
     ap.add_argument("--latitude", type=float, help="latitude for depth when a cast has no position (cruise mode "
                     "defaults to the one in psa/07_derive.psa, which the profiles' depth uses)")
@@ -251,8 +263,6 @@ def main(argv=None) -> int:
     else:
         import project_paths as pp
         src = pp.product_dir(a.cruise, "ctd_bottle")
-        if stations is None:
-            stations = pp.cruise_metadata_dir(a.cruise) / "stations.csv"
         if xmlcon is None:
             try:
                 xmlcon = pp.find_xmlcon(a.cruise)
@@ -297,7 +307,19 @@ def main(argv=None) -> int:
         for r in b.rows:
             r["cast_id"] = cid
         parsed.append(b)
-    station_pos = read_stations(stations)
+    station_src = "stations.csv"
+    if stations is not None or not a.cruise:
+        station_pos = read_stations(stations)
+    else:
+        # The same positions step06 and step08 use: the cast summary first, then stations.csv (P45_07 has only the
+        # cast summary, so reading stations.csv alone left its export without positions).
+        import project_paths as pp
+        from suncat.casts import read_cast_positions
+        pos = read_cast_positions(pp.cruise_metadata_dir(a.cruise), a.cruise, list(cast_ids.values()))
+        station_pos = {c: (float(r["lat"]), float(r["lon"])) for c, r in pos.iterrows()
+                       if pd_notna(r["lat"]) and pd_notna(r["lon"])}
+        if len(pos):
+            station_src = f"cast start position ({pos['source'].iloc[0]})"
     xml_len = cstar_path_length(xmlcon.read_text(encoding="utf-8", errors="replace")) \
         if xmlcon is not None and Path(xmlcon).exists() else None
 
@@ -305,7 +327,8 @@ def main(argv=None) -> int:
     mapped_all, native_all, native_fields = [], [], ["cast_id", "source_file", "source_hex_file",
                                                      "bottle_position", "date", "time"]
     for b in parsed:
-        ctx = {"nmea": nmea_position(b.header), "stations": station_pos, "latitude": latitude,
+        ctx = {"nmea": nmea_position(b.header), "stations": station_pos, "stations_source": station_src,
+               "latitude": latitude,
                "lat_label": lat_label,
                "path_length": cstar_path_length("\n".join(b.header)) or xml_len,
                "fluor_column": a.fluor_column, "par_factor": a.par_umol_per_joule}
