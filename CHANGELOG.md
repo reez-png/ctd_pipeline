@@ -28,6 +28,7 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
   Tests: tests/test_reprocess_tools.py.
 
 ### Changed
+- `productivity/step07_npq_comparison`: without an extracted-chl file (a cruise whose chlorophyll bottles are not back, P45_08) it now says so and writes nothing, as `step07_productivity_calibration` does, instead of stopping on `.groupby` of `None` (found by the 12 Dec P45_08 sandbox reprocess). With a chlorophyll file its output is unchanged (the `_EXAMPLE` comparison table is byte-identical). Test: `tests/test_no_chla_cruise.py`.
 - Docs: VALIDATION states that P45_06 (all clean bottles) and P45_07 (homogeneous layer) use different bottle selections, with P45_06's homogeneous-fit interval (gain 0.854, 95% CI 0.753 to 0.954; adopted 0.880 inside it) and what stating it instead would change (+0.18 uM near zero to +4% at 13.5 uM). Which step03 made each calibration is now named; a stale "3.6% below 0.886" now reads against the adopted 0.880. No product changed.
 - `tools/compare_products.py`: an empty cell on both sides of a text or flag column now counts as equal. Under pandas 3 the old comparison counted every such cell as moved, even between identical files; numeric columns were never affected. Text and flag columns reported as moved in comparisons before this fix may be this artefact (found by the agent's 12 Dec P45_06 sandbox reprocess). Tests in `tests/test_compare_products.py`.
 - All three cruises reprocessed on 11 Dec 2026 (new machine, SBE Data Processing 7.26.7.129) with the new Section
