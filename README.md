@@ -278,7 +278,7 @@ difference (step00d), and soak against no-soak near-surface quality (step00e, `s
 
 | | P45_06 | P45_07 | P45_08 |
 |---|---|---|---|
-| SUNA Stage 3 (`N_QC = (N - a0) / a1`) | adopted (11 Dec 2026): a1 0.880, a0 -0.50, step03's fit to 26 of 27 bottles (0.886, -0.59 before) | adopted (Dec 2026): a1 0.880, a0 -0.04 (the homogeneous-layer fit below) | bottles not back; onboard values stated as provisional |
+| SUNA Stage 3 (`N_QC = (N - a0) / a1`) | adopted (11 Dec 2026): a1 0.880, a0 -0.50, `step03_nitrate_qc`'s all-bottle fit to 26 of 27 bottles (0.886, -0.59 before) | adopted (Dec 2026): a1 0.880, a0 -0.04 (the homogeneous-layer fit below) | bottles not back; onboard values stated as provisional |
 | Chlorophyll (`.cnv value = offset + gain x chl-a`) | gain 1.123, offset -0.002, R2 0.67, n 15 | gain 0.515, offset +0.189, R2 0.95, n 18 | not yet |
 | SUNA clock offset (added to SUNA time) | -5 s (assumed) | -16 s (water entry) | -6.5 s (water entry; see below) |
 | SUNA homogeneous-layer fit on clock-corrected depths (Dec 2026) | a1 0.854, a0 -0.65, R2 0.966, 14 bottles (as logged: 0.862, -0.52, 13) | a1 0.880 (95% CI 0.821 to 0.939), a0 -0.04, R2 0.978, 24 bottles (as logged: 6) | |
