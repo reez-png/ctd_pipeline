@@ -117,4 +117,5 @@ cruises/*/metadata/suna_calibration.json
 !cruises/_EXAMPLE/metadata/suna_calibration.json
 !cruises/_EXAMPLE/metadata/stations.csv
 !cruises/_TEMPLATE/metadata/stations_TEMPLATE.csv
+!cruises/_TEMPLATE/metadata/ctd_bad_bins_TEMPLATE.csv
 psa/*.bak_*
