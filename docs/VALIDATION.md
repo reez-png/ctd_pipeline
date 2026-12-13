@@ -43,10 +43,10 @@ they are expected to show was written down before they arrived: [`P45_08_PREDICT
 
 | | P45_06 | P45_07 |
 |---|---|---|
-| Calibration mode (`metadata/suna_calibration.json`) | adopted (11 Dec 2026), from step03's own fit to this cruise's bottles | adopted |
+| Calibration mode (`metadata/suna_calibration.json`) | adopted (11 Dec 2026), from `step03_nitrate_qc`'s all-bottle fit (`fit` mode) to this cruise's bottles | adopted, from `suna/step03_suna_bottle_calibration`'s homogeneous-layer fit |
 | a1 (gain), a0 (offset) | 0.880, -0.50 uM (11 Dec 2026 reprocess: 26 of 27 bottles, 20 below 2 uM, 2 at 2 to 8, 4 above 8; S2 20 m flagged); 0.886, -0.59 before | 0.880, -0.04 uM (Dec 2026; 0.89, -0.39 before) |
 | Homogeneous-layer fit (bottles where down- and up-cast agree within 2 uM) | 0.862, -0.52 (13 bottles, 4 above 2 uM) | 0.891, -0.40 without cast 15 (5 bottles); 0.957, -0.53 with it (depths as logged) |
-| The same fit on clock-corrected depths (Dec 2026) | 0.854, -0.65, R2 0.966 (14 bottles, 5 above 2 uM; clock offset -5 s, assumed) | 0.880 (95% CI 0.821 to 0.939), -0.04 (-0.55 to +0.47), R2 0.978 (24 bottles, 13 above 2 uM; leave-one-out gain 0.869 to 0.915) |
+| The same fit on clock-corrected depths (Dec 2026) | 0.854 (95% CI 0.753 to 0.954), -0.65 (-1.33 to +0.03), R2 0.966 (14 bottles, 5 above 2 uM; leave-one-out gain 0.834 to 0.874; clock offset -5 s, assumed) | 0.880 (95% CI 0.821 to 0.939), -0.04 (-0.55 to +0.47), R2 0.978 (24 bottles, 13 above 2 uM; leave-one-out gain 0.869 to 0.915) |
 | step02b (lag-aware) | down-cast fit 0.839 | 52 bottles: lag-free 0.878 (95% CI 0.814 to 0.941), lag-corrected 0.908 (0.843 to 0.974) |
 | Bottle depths | sample-sheet targets (fired on the move, no `.afm`) | fired depths from the `.afm` firing record |
 | Flagged bottles | S2 20 m | cast 30, 79 m (probably water from about 30 m) |
@@ -55,7 +55,7 @@ they are expected to show was written down before they arrived: [`P45_08_PREDICT
 sound, and the homogeneous-layer check moves it by less than its own uncertainty. Its calibration was refitted on
 every run (`fit`), so any upstream change moved it: the 11 Dec 2026 reprocess (new Section start, full 1 s record)
 gave 0.880 / -0.50 against 0.886 / -0.59, which moved every `no3_qc` by new = 1.0071 x old - 0.109 uM. That fit is
-now adopted, so the calibration changes only when it is restated. Its gain rests mostly on the 4 bottles above 8 uM. On P45_07 the up-casts read up to
+now adopted, so the calibration changes only when it is restated. Its gain rests mostly on the 4 bottles above 8 uM. The two cruises therefore use different bottle selections: all clean bottles on P45_06, the homogeneous layer on P45_07. On P45_06 the homogeneous fit has too few bottles above 2 uM (5 of 14) to fix the gain well; its gain, 0.854, is 3.0% below the adopted 0.880, which lies inside its 95% interval (0.753 to 0.954) but above its leave-one-out range (0.834 to 0.874). Stating it instead would raise P45_06's `no3_qc` by 0.18 uM at a SUNA reading of -0.5 uM, 0.37 uM at 5 uM and 0.67 uM (4.2%) at 13.5 uM, against a fit residual of 0.92 uM. On P45_07 the up-casts read up to
 16 uM above the down-casts in the nitracline, so a depth-matched fit through all bottles mixes lag into the gain;
 its calibration is stated instead, and supported by step02b and by P45_06 (same SUNA).
 
@@ -130,7 +130,7 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
   (-6.5 s, from water entry; its clock was synchronised to the PC, but the CTD keeps the SBE 19plus's own time):
   32% to 18%; 6.87 to 3.90 uM; lower on 5 of 5 casts (p = 0.06); legs 5.0 to 3.4 m apart; tau 4.9 s over 10 casts
   (90% interval 1.5 to 7.4 s), 6.5 s on the 6 casts with a nitracline. Its speeds span only a factor of 1.2. P45_06's clock-corrected homogeneous-layer fit, 0.854 / -0.65 (14 bottles), is
-  3.6% below its stated 0.886 in gain; |down - up| at its bottles fell from a median 1.04 to 0.72 uM (smaller at 18
+  3.0% below its adopted 0.880 in gain (3.6% below the 0.886 stated before 11 Dec); |down - up| at its bottles fell from a median 1.04 to 0.72 uM (smaller at 18
   of 23, larger at 4; sign test p = 0.004). Its calibration stays the all-bottle fit, adopted on 11 Dec 2026 (0.880 / -0.50; see the table above).
 - **The field gain disagrees with the factory check (open).** Sea-Bird's saltwater verification of the SUNA
   (20 Aug 2025) read -0.03 uM in pure water, 1.79 uM in nitrate-free seawater and 41.83 uM in a 40 uM standard: a
