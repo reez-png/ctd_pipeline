@@ -72,6 +72,17 @@ Developed on Python 3.14; CI runs the tests on 3.10 to 3.12. `requirements.txt` 
 `requirements-lock.txt` the exact tested environment. The notebook kernel must be the environment `suncat` is
 installed in. step01 also needs Sea-Bird **SBE Data Processing** (Windows); everything after it is pure Python.
 
+**Working in JupyterLab.** `.\Start-SUNCAT.ps1` (right-click, Run with PowerShell) opens JupyterLab in the repository
+with the project's environment, after checking what it needs. Once per computer:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -e ".[lab]"     # JupyterLab, widgets, nbstripout
+.venv\Scripts\python.exe -m nbstripout --install        # strip notebook outputs before git sees them
+```
+
+The second line matters: a saved notebook keeps its outputs, which can hold cruise data, and this repository is
+public. `.gitattributes` already names the filter; each computer must register it.
+
 **Try it without cruise data.** `cruises/_EXAMPLE` (three synthetic casts) runs the whole path after step01, from
 the SUNA QA to step08 and the figures, and recovers what was planted in it; the order and the expected numbers are
 in [`cruises/_EXAMPLE/README_EXAMPLE.md`](cruises/_EXAMPLE/README_EXAMPLE.md), and `tests/test_example_cruise.py`

@@ -91,12 +91,37 @@ def test_a_missing_optional_input_is_not_a_failure(tmp_path, monkeypatch):
     assert _state(c, "bottle_cal").state == catalog.READY
 
 
-def test_either_positions_file_is_enough(tmp_path, monkeypatch):
+def _csv(p: Path, text: str) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def test_either_positions_file_is_enough_once_positions_are_filled(tmp_path, monkeypatch):
     c = _cruise(tmp_path, monkeypatch)
     _touch(c / "L3" / "CTD" / "CTD_1m_down" / "T1_CTD_01_1m_down.cnv")
     assert _state(c, "sections").state == catalog.WAITING
-    _touch(c / "metadata" / "T1_CTD_cast_summary.csv")
+    _touch(c / "L1" / "CTD" / "T1_CTD_01.cnv", time.time() - 100)
+    _csv(c / "metadata" / "stations.csv", "cast_id,lat_deg,lon_deg\nT1_CTD_01,,\n")      # written, not filled
+    assert _state(c, "sections").state == catalog.WAITING
+    assert _state(c, "stations").state == catalog.DONE                                   # the file itself exists
+    _csv(c / "metadata" / "T1_CTD_cast_summary.csv", "cast,latitude_start\n1,5.49\n")
     assert _state(c, "sections").state == catalog.READY
+
+
+def test_out_of_date_names_the_newer_input(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    now = time.time()
+    _touch(c / "L3" / "gridded" / "T1_CTD_01_L3_1m_down.csv", now - 100)
+    _touch(c / "L3" / "CTD" / "CTD_1m_down" / "T1_CTD_01_1m_down.cnv", now)
+    st = _state(c, "grid")
+    assert st.state == catalog.STALE and "T1_CTD_01_1m_down.cnv" in st.detail
+
+
+def test_the_merge_runs_without_a_cast_map(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    _touch(c / "L1" / "SUNA" / "A0000001__L1.csv")
+    _touch(c / "L1" / "CTD" / "CTD_1s" / "T1_CTD_01_1s.cnv")
+    assert _state(c, "merge").state == catalog.READY
 
 
 def test_next_step_is_the_first_ready_or_stale_in_order(tmp_path, monkeypatch):
@@ -117,3 +142,10 @@ def test_the_status_command_runs_and_its_json_lists_every_step(tmp_path):
     r = subprocess.run([sys.executable, str(REPO / "tools" / "suncat_status.py"), "--list"],
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 0 and "Sea-Bird processing" in r.stdout
+
+
+def test_notebooks_are_filtered_by_nbstripout_and_the_start_script_checks_it():
+    attrs = (REPO / ".gitattributes").read_text(encoding="utf-8")
+    assert "*.ipynb filter=nbstripout" in attrs
+    start = (REPO / "Start-SUNCAT.ps1").read_text(encoding="utf-8")
+    assert "filter.nbstripout.clean" in start and ".venv" in start
