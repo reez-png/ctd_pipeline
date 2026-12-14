@@ -145,6 +145,10 @@ be run from Jupyter or the command line:
 python tools/run_notebook.py processing_scripts/notebook/step08_grid_l3.ipynb --set CRUISE_ID=P45_07
 ```
 
+`python tools/suncat_status.py <CRUISE>` shows where a cruise stands: each step done, out of date, ready, waiting
+for an input, or not applicable yet, the decisions on record, and the next step to run (`--list` describes every
+step). The steps are defined once, in `suncat.catalog`.
+
 | # | Step | Writes | Then |
 |---|---|---|---|
 | 1 | `step01_run_sbe_processing_v2.py` (PyCharm; dry run first) | L1/CTD stages, L3/CTD/CTD_1m_down, L2/CTD/Bottle | |
@@ -411,6 +415,7 @@ instruments:
 
 | Script | What it does |
 |---|---|
+| `tools/suncat_status.py <CRUISE>` | Each step's status for a cruise, the decisions on record and the next step; `--list` for what every step does, `--json` for the control panel |
 | `tools/run_notebook.py` | Runs a notebook from the command line with settings overridden (`--set NAME=value`), optionally at another git revision; never writes outputs into the repo |
 | `tools/set_suna_time_offset.py`, `set_suna_slow_casts.py`, `set_suna_calibration.py` | Write (or `--show`) the per-cruise SUNA settings in section 4 |
 | `tools/make_stations_table.py` | `stations.csv` from the `.cnv` NMEA header fixes, else the nutrient file through the pairing audit |
