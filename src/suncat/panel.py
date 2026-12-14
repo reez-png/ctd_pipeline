@@ -232,7 +232,7 @@ e = html.escape
 CSS = """<style>
 .sc-table{border-collapse:collapse;font-size:13px;margin:4px 0 12px 0}
 .sc-table td,.sc-table th{padding:3px 10px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top;line-height:1.35}
-.sc-dec td:nth-child(1){width:14%} .sc-dec td:nth-child(2){width:40%} .sc-dec td:nth-child(3){width:46%}
+.sc-dec th:nth-child(1),.sc-dec td:nth-child(1){width:14%} .sc-dec th:nth-child(2),.sc-dec td:nth-child(2){width:40%} .sc-dec th:nth-child(3),.sc-dec td:nth-child(3){width:46%}
 .sc-dec{width:100%;table-layout:fixed}
 .sc-chip{display:inline-block;padding:1px 8px;border-radius:9px;color:#fff;font-size:12px;white-space:nowrap}
 .sc-group{font-weight:600;padding-top:10px !important}
