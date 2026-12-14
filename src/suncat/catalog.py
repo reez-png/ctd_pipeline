@@ -12,10 +12,14 @@ Status rules (`evaluate`):
 - ready: every input is there and no output yet.
 - out of date: an input file is newer than the newest output, so rerunning would change something.
 - done: every output is there and nothing it reads is newer.
-Times are file modification times, so a copied or restored folder can show as out of date when it is not.
+Times are file modification times, so a copied or restored folder, or an input rewritten with the same content
+(Sea-Bird reruns rewrite the .cnv files), can show as out of date when rerunning would change nothing. The status
+names the newer input and both dates so a person can judge.
 """
 from __future__ import annotations
 
+import csv
+from datetime import datetime
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
@@ -32,21 +36,36 @@ class Files:
     product: str | None
     pattern: str
     label: str
+    filled: str = ""                       # a CSV column that must hold a value in at least one row
 
     def resolve(self, cruise_id: str, cruise_dir: Path, product_dir: Callable[[str, str], Path]) -> list[Path]:
         base = product_dir(cruise_id, self.product) if self.product else cruise_dir
         pat = self.pattern.replace("{CRUISE}", cruise_id)
         if not base.is_dir():
             return []
-        return sorted(p for p in base.glob(pat) if p.is_file())
+        found = sorted(p for p in base.glob(pat) if p.is_file())
+        if self.filled:
+            found = [p for p in found if _column_has_value(p, self.filled)]
+        return found
+
+
+def _column_has_value(path: Path, column: str) -> bool:
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                if str(row.get(column) or "").strip() not in ("", "nan", "NaN"):
+                    return True
+    except (OSError, csv.Error, UnicodeDecodeError):
+        return False
+    return False
 
 
 def P(product: str, pattern: str, label: str) -> Files:
     return Files(product, pattern, label)
 
 
-def C(pattern: str, label: str) -> Files:
-    return Files(None, pattern, label)
+def C(pattern: str, label: str, filled: str = "") -> Files:
+    return Files(None, pattern, label, filled)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -92,8 +111,8 @@ NITRATE = P("nitrate_qc", "*_nitrate_QC.csv", "production nitrate (L2/nitrate)")
 CHLA = C("metadata/chla/*chl*.csv", "extracted chlorophyll bottles")
 BIN_1M = P("ctd_grid_1m_down", "*.cnv", "Sea-Bird 1 dbar down-cast bins (L3/CTD/CTD_1m_down)")
 READABLE = P("profile_tables", "*_readable.csv", "readable profile tables (L3/CTD/profiles_readable)")
-STATIONS = C("metadata/stations.csv", "station positions (stations.csv)")
-CAST_SUMMARY = C("metadata/{CRUISE}_CTD_cast_summary.csv", "cast summary with positions")
+STATIONS = C("metadata/stations.csv", "station positions (stations.csv, lat_deg filled)", filled="lat_deg")
+CAST_SUMMARY = C("metadata/{CRUISE}_CTD_cast_summary.csv", "cast summary with positions", filled="latitude_start")
 
 STEPS: tuple[Step, ...] = (
     Step("sbe", "Sea-Bird processing", "Converts the raw CTD files and runs the Sea-Bird chain (Filter, Align, "
@@ -112,9 +131,10 @@ STEPS: tuple[Step, ...] = (
          f"{NOTEBOOKS}/suna/step01_suna_spectral_qc.ipynb", "notebook",
          needs=(RAW_SUNA, CNV), makes=(SUNA_L1,), group="SUNA"),
     Step("merge", "CTD and SUNA merge", "Puts the SUNA frames on the CTD's 1 s time base by UTC time, using the "
-         "SUNA clock offset on record.",
+         "SUNA clock offset on record. Which SUNA file belongs to which cast comes from suna_cast_map.csv, or from a "
+         "map the step proposes by time overlap (saved for review).",
          f"{NOTEBOOKS}/step02_merge_ctd_suna.ipynb", "notebook",
-         needs=(SUNA_L1, CTD_1S, C("metadata/suna_cast_map.csv", "SUNA file to cast map")),
+         needs=(SUNA_L1, CTD_1S),
          makes=(SUNA_1S,), group="SUNA"),
     Step("colocation", "SUNA co-location", "Gives every SUNA frame a pressure, cast and leg (down or up), both as "
          "logged and clock-corrected.",
@@ -163,7 +183,9 @@ STEPS: tuple[Step, ...] = (
     Step("stations", "Station positions", "Builds the table of each cast's start time and position, which the "
          "sections and the daylight rules need. Positions missing from the files are filled in by hand.",
          "tools/make_stations_table.py", "script",
-         needs=(CNV,), makes=(STATIONS, CAST_SUMMARY), makes_any=True, group="Positions",
+         needs=(CNV,), makes=(C("metadata/stations.csv", "stations.csv"),
+                              C("metadata/{CRUISE}_CTD_cast_summary.csv", "cast summary")),
+         makes_any=True, group="Positions",
          decision="stations"),
     Step("grid", "L3 gridding", "Puts the CTD, nitrate and chlorophyll on the same 1 dbar down-cast bins, with "
          "their flags.",
@@ -243,6 +265,10 @@ def _newest(paths: Iterable[Path]) -> float:
     return max((p.stat().st_mtime for p in paths), default=0.0)
 
 
+def _day(t: float) -> str:
+    return datetime.fromtimestamp(t).strftime("%d %b %H:%M")
+
+
 def evaluate(cruise_id: str, cruise_dir: Path, product_dir: Callable[[str, str], Path],
              steps: Iterable[Step] = STEPS) -> list[StepStatus]:
     """The status of every step for one cruise (rules in the module docstring)."""
@@ -266,9 +292,12 @@ def evaluate(cruise_id: str, cruise_dir: Path, product_dir: Callable[[str, str],
         elif not have_all:
             out.append(StepStatus(s, READY, "inputs present, not run yet", outputs))
         else:
-            newest_in = _newest(p for v in list(need.values()) + list(opt.values()) for p in v)
-            if newest_in > _newest(outputs):
-                out.append(StepStatus(s, STALE, "an input is newer than its outputs", outputs))
+            inputs = [p for v in list(need.values()) + list(opt.values()) for p in v]
+            newest_in, newest_out = _newest(inputs), _newest(outputs)
+            if newest_in > newest_out:
+                f = max(inputs, key=lambda p: p.stat().st_mtime)
+                out.append(StepStatus(s, STALE, f"{f.name} ({_day(newest_in)}) is newer than its outputs "
+                                                f"({_day(newest_out)})", outputs))
             else:
                 out.append(StepStatus(s, DONE, f"{len(outputs)} output file(s)", outputs))
     return out
