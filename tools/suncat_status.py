@@ -26,12 +26,7 @@ sys.path[:0] = [str(REPO / "src"), str(REPO)]
 import project_paths as pp  # noqa: E402
 from suncat import catalog, run_record  # noqa: E402
 
-MARK = {catalog.DONE: "done", catalog.STALE: "OUT OF DATE", catalog.READY: "ready",
-        catalog.WAITING: "waiting", catalog.NOT_YET: "not yet", catalog.HELD: "held"}
-
-
-def mark(st: catalog.StepStatus) -> str:
-    return "out of date?" if st.state == catalog.STALE and st.basis == catalog.FILE_TIMES else MARK[st.state]
+mark = catalog.label
 
 
 def _decision_summary(cruise_dir: Path, d: catalog.Decision) -> str:
@@ -41,7 +36,8 @@ def _decision_summary(cruise_dir: Path, d: catalog.Decision) -> str:
     if f.suffix == ".json":
         try:
             j = json.loads(f.read_text(encoding="utf-8"))
-            bits = [f"{k} {j[k]}" for k in ("mode", "a1", "a0") if k in j]
+            bits = [f"{k} {j[k]:.4g}" if isinstance(j[k], float) else f"{k} {j[k]}"
+                    for k in ("mode", "a1", "a0") if k in j]                  # the file keeps full precision
             src = j.get("source") or j.get("reason")
             return ", ".join(bits) + (f" ({src})" if src else "")
         except (ValueError, OSError):

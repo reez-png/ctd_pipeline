@@ -22,7 +22,8 @@ from suncat import catalog  # noqa: E402
 # Notebooks that are not steps of a cruise's chain: the CTD QC layer, cross-cruise comparisons, analyses.
 NOT_STEPS = {"step00a_filter_qa", "step00b_qc_filter_loopedit", "step00c_align_qa", "step00d_stage_change_audit",
              "step00d_stage_change_audit_P45_07", "step00e_soak_comparison", "soak_quality_analysis",
-             "step02c_cruise_hysteresis_comparison"}
+             "step02c_cruise_hysteresis_comparison",
+             "SUNCAT_control_panel"}
 
 
 def test_every_runner_exists_and_every_product_is_known():

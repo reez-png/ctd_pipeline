@@ -83,6 +83,15 @@ with the project's environment, after checking what it needs. Once per computer:
 The second line matters: a saved notebook keeps its outputs, which can hold cruise data, and this repository is
 public. `.gitattributes` already names the filter; each computer must register it.
 
+**Control panel.** `processing_scripts/notebook/SUNCAT_control_panel.ipynb` (opened by `Start-SUNCAT.ps1`) is
+one page with three views over the same steps and status rules as `tools/suncat_status.py`:
+**Results** (where each cruise stands, decisions on record, products, figures), **Run** (run a step that is safe to
+rerun: it says what it will rewrite and asks first, copies the outputs it replaces to the cruise's `_audit/panel_before`,
+keeps the newest three copies per step, and compares old and new outputs afterwards; hold, release or mark current
+with a reason) and **Learn** (what every step reads and writes, and what each decision means). It never runs
+Sea-Bird processing and never changes a calibration or other decision: those stay with their own tools and the person
+responsible. A lock file stops two panels running steps on one cruise at the same time.
+
 **Try it without cruise data.** `cruises/_EXAMPLE` (three synthetic casts) runs the whole path after step01, from
 the SUNA QA to step08 and the figures, and recovers what was planted in it; the order and the expected numbers are
 in [`cruises/_EXAMPLE/README_EXAMPLE.md`](cruises/_EXAMPLE/README_EXAMPLE.md), and `tests/test_example_cruise.py`
