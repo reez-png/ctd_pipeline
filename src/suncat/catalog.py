@@ -303,8 +303,9 @@ def evaluate(cruise_id: str, cruise_dir: Path, product_dir: Callable[[str, str],
         have_all = (any(made.values()) if s.makes_any else all(made.values())) if made else False
         st = StepStatus(s, DONE, "", outputs, inputs)
         if s.id in holds:
-            reason, since = holds[s.id]
-            st.state, st.detail = HELD, f"held{' since ' + since if since else ''}: {reason}"
+            reason, since, by = holds[s.id]
+            st.state = HELD
+            st.detail = f"held{' since ' + since if since else ''}{' by ' + by if by else ''}: {reason}"
         elif missing:
             st.state, st.detail = WAITING, "needs " + ", ".join(missing)
         elif lacking:
@@ -331,6 +332,14 @@ def evaluate(cruise_id: str, cruise_dir: Path, product_dir: Callable[[str, str],
                     st.detail += f"; inputs rewritten since, contents unchanged ({comp.describe()})"
         out.append(st)
     return out
+
+
+LABELS = {DONE: "done", STALE: "OUT OF DATE", READY: "ready", WAITING: "waiting", NOT_YET: "not yet", HELD: "held"}
+
+
+def label(st: StepStatus) -> str:
+    """The short state shown to people: out of date judged by file times alone is marked with a question."""
+    return "out of date?" if st.state == STALE and st.basis == FILE_TIMES else LABELS[st.state]
 
 
 def next_step(statuses: list[StepStatus]) -> StepStatus | None:

@@ -11,7 +11,7 @@ Entries are written two ways:
   match their inputs, for example after a sandbox reprocess reproduced them. The reason is shown with the status
   from then on, so the claim stays visible and attributable.
 
-Steps can also be held, with a reason, in `metadata/held_steps.csv` (step,reason,since): a held step is shown as
+Steps can also be held, with a reason, in `metadata/held_steps.csv` (step,reason,since,by): a held step is shown as
 held and never offered as the next step, for work deliberately left until an input arrives.
 
 What the record does not see: changes to the code. A step whose notebook changed is not called out of date.
@@ -19,6 +19,7 @@ What the record does not see: changes to the code. A step whose notebook changed
 from __future__ import annotations
 
 import csv
+import getpass
 import hashlib
 import json
 import os
@@ -69,6 +70,13 @@ def read(cruise_dir: Path) -> dict:
         return {}
 
 
+def _user() -> str:
+    try:
+        return getpass.getuser()
+    except Exception:            # no login name in some service contexts
+        return ""
+
+
 def record(cruise_dir: Path, step_id: str, inputs: Iterable[Path], how: str = RUN, reason: str = "",
            repo: Path | None = None) -> dict:
     """Write (or replace) the entry for one step: the inputs as they are now."""
@@ -79,7 +87,7 @@ def record(cruise_dir: Path, step_id: str, inputs: Iterable[Path], how: str = RU
         st = p.stat()
         files[_rel(p, cruise_dir)] = [st.st_size, st.st_mtime_ns, _sha256(p)]
     entry = {"when": datetime.now().isoformat(timespec="seconds"), "how": how, "reason": reason.strip(),
-             "code": _code_rev(repo), "inputs": files}
+             "by": _user(), "code": _code_rev(repo), "inputs": files}
     data = read(cruise_dir)
     data[step_id] = entry
     f = cruise_dir / RECORD
@@ -104,6 +112,8 @@ class Comparison:
 
     def describe(self) -> str:
         s = f"{self.entry.get('how', RUN)} {self.when}"
+        if self.entry.get("how") == MARKED and self.entry.get("by"):
+            s += f" by {self.entry['by']}"
         return s + (f": {self.entry['reason']}" if self.entry.get("reason") else "")
 
 
@@ -129,8 +139,8 @@ def compare(cruise_dir: Path, step_id: str, inputs: Iterable[Path]) -> Compariso
     return Comparison(entry, sorted(set(changed)))
 
 
-def held(cruise_dir: Path) -> dict[str, tuple[str, str]]:
-    """{step id: (reason, since)} from metadata/held_steps.csv."""
+def held(cruise_dir: Path) -> dict[str, tuple[str, str, str]]:
+    """{step id: (reason, since, by)} from metadata/held_steps.csv."""
     f = cruise_dir / HELD
     if not f.is_file():
         return {}
@@ -139,7 +149,8 @@ def held(cruise_dir: Path) -> dict[str, tuple[str, str]]:
         for row in csv.DictReader(ln for ln in fh if not ln.lstrip().startswith("#")):
             sid = (row.get("step") or "").strip()
             if sid:
-                out[sid] = ((row.get("reason") or "").strip(), (row.get("since") or "").strip())
+                out[sid] = ((row.get("reason") or "").strip(), (row.get("since") or "").strip(),
+                            (row.get("by") or "").strip())
     return out
 
 
@@ -151,11 +162,11 @@ def set_held(cruise_dir: Path, step_id: str, reason: str | None) -> None:
     else:
         if not reason.strip():
             raise ValueError("holding a step needs a reason")
-        cur[step_id] = (reason.strip(), datetime.now().strftime("%Y-%m-%d"))
+        cur[step_id] = (reason.strip(), datetime.now().strftime("%Y-%m-%d"), _user())
     f = cruise_dir / HELD
     f.parent.mkdir(parents=True, exist_ok=True)
     with f.open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["step", "reason", "since"])
-        for sid, (r, since) in cur.items():
-            w.writerow([sid, r, since])
+        w.writerow(["step", "reason", "since", "by"])
+        for sid, (r, since, by) in cur.items():
+            w.writerow([sid, r, since, by])
