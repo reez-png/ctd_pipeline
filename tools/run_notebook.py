@@ -13,6 +13,11 @@ written, so no outputs or edited settings end up in the repo. --save writes the 
 Headless: the kernel gets SUNCAT_HEADLESS=1 and the notebooks skip their interactive widgets (there is no frontend
 to show them, and on Windows a step06 cell right after its widget viewer hung twice, Nov 2026). On Windows the
 selector event loop is used, as pyzmq's own warning advises: the default Proactor loop lacks add_reader.
+
+Run record: when the notebook is a step of suncat.catalog, CRUISE_ID is set and the run finished without error,
+the step's inputs are recorded by content in the cruise's _audit/run_record.json (suncat.run_record), so
+tools/suncat_status.py can tell a changed input from a rewritten one. Runs at another --rev are not recorded, and
+--no-record skips it.
 """
 from __future__ import annotations
 
@@ -68,6 +73,7 @@ def main(argv=None) -> int:
     ap.add_argument("--timeout", type=int, default=3600, help="seconds per cell")
     ap.add_argument("--save", type=Path, help="write the executed notebook here (keep it outside the repo)")
     ap.add_argument("--quiet", action="store_true", help="do not print cell output")
+    ap.add_argument("--no-record", action="store_true", help="do not write the run record")
     a = ap.parse_args(argv)
 
     if sys.platform == "win32":
@@ -105,8 +111,33 @@ def main(argv=None) -> int:
     if a.save:
         nbformat.write(nb, a.save)
         print("executed copy ->", a.save)
+    if status == 0 and not a.rev and not a.no_record:
+        note_run(a.notebook, a.set)
     print("FAILED" if status else "OK")
     return status
+
+
+def note_run(notebook: Path, settings: list[str]) -> None:
+    """Record the step's inputs after a successful run (see the module docstring). Never fails the run."""
+    cruise = next((v.strip().strip("'\"") for n, _, v in (x.partition("=") for x in settings)
+                   if n.strip() == "CRUISE_ID"), None)
+    if not cruise:
+        return
+    repo = Path(__file__).resolve().parents[1]
+    try:
+        sys.path[:0] = [str(repo / "src"), str(repo)]
+        import project_paths as pp
+        from suncat import catalog, run_record
+        rel = notebook.resolve().relative_to(repo.resolve()).as_posix()
+        step = next((s for s in catalog.STEPS if s.runner == rel), None)
+        if step is None:
+            return
+        cdir = pp.cruise_dir(cruise)
+        inputs = catalog.step_inputs(step, cruise, cdir, pp.product_dir)
+        run_record.record(cdir, step.id, inputs, how=run_record.RUN, repo=repo)
+        print(f"run record: {step.id}, {len(inputs)} input file(s)")
+    except Exception as exc:          # the record is a convenience; the run itself succeeded
+        print(f"run record not written ({type(exc).__name__}: {exc})")
 
 
 if __name__ == "__main__":

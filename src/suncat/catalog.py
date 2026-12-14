@@ -10,11 +10,12 @@ Status rules (`evaluate`):
 - not applicable yet: an input the step may lack by design is missing (bottle nitrate not back, no chlorophyll
   bottles, no `.btl` files); the step is skipped, not failed.
 - ready: every input is there and no output yet.
-- out of date: an input file is newer than the newest output, so rerunning would change something.
-- done: every output is there and nothing it reads is newer.
-Times are file modification times, so a copied or restored folder, or an input rewritten with the same content
-(Sea-Bird reruns rewrite the .cnv files), can show as out of date when rerunning would change nothing. The status
-names the newer input and both dates so a person can judge.
+- out of date: an input changed after the outputs were made. With a run record (suncat.run_record) this is
+  judged by content: an input rewritten with the same bytes (Sea-Bird reruns rewrite every .cnv) is not a change.
+  Without one it is judged by file times alone, and says so (basis "file times"): a copied or restored folder, or
+  a rewrite with the same content, then shows as out of date when rerunning would change nothing.
+- done: every output is there and nothing it reads has changed.
+- held: a person held the step, with a reason (metadata/held_steps.csv); never offered as the next step.
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ from datetime import datetime
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
+
+from suncat import run_record
 
 # ---------------------------------------------------------------------------------------------------------------
 # Describing files
@@ -228,6 +231,7 @@ class Decision:
     file: str                              # under the cruise folder
     tool: str                              # what writes it
     meaning: str
+    filled: str = ""                       # a CSV column whose filled rows are worth counting
 
 
 DECISIONS: tuple[Decision, ...] = (
@@ -243,14 +247,15 @@ DECISIONS: tuple[Decision, ...] = (
              "with the reason."),
     Decision("stations", "Station positions", "metadata/stations.csv",
              "tools/make_stations_table.py, then by hand", "Each cast's position; casts without one are left out "
-             "of the sections."),
+             "of the sections.", filled="lat_deg"),
 )
 
 # ---------------------------------------------------------------------------------------------------------------
 # Status
 # ---------------------------------------------------------------------------------------------------------------
 
-DONE, STALE, READY, WAITING, NOT_YET = "done", "out of date", "ready", "waiting", "not applicable yet"
+DONE, STALE, READY, WAITING, NOT_YET, HELD = "done", "out of date", "ready", "waiting", "not applicable yet", "held"
+CONTENTS, FILE_TIMES = "contents", "file times"
 
 
 @dataclass
@@ -259,6 +264,9 @@ class StepStatus:
     state: str
     detail: str = ""
     outputs: list[Path] = field(default_factory=list)
+    inputs: list[Path] = field(default_factory=list)
+    basis: str = ""                        # for out of date: CONTENTS (run record) or FILE_TIMES (no record)
+    record: str = ""                       # the run record entry, described, if there is one
 
 
 def _newest(paths: Iterable[Path]) -> float:
@@ -269,10 +277,17 @@ def _day(t: float) -> str:
     return datetime.fromtimestamp(t).strftime("%d %b %H:%M")
 
 
+def step_inputs(step: Step, cruise_id: str, cruise_dir: Path, product_dir: Callable[[str, str], Path]) -> list[Path]:
+    """Every input file a step reads, required, optional or either-of, as they are now."""
+    files = step.needs + step.optional + step.needs_one_of
+    return sorted({p for f in files for p in f.resolve(cruise_id, cruise_dir, product_dir)})
+
+
 def evaluate(cruise_id: str, cruise_dir: Path, product_dir: Callable[[str, str], Path],
              steps: Iterable[Step] = STEPS) -> list[StepStatus]:
     """The status of every step for one cruise (rules in the module docstring)."""
     out: list[StepStatus] = []
+    holds = run_record.held(cruise_dir)
     for s in steps:
         need = {f.label: f.resolve(cruise_id, cruise_dir, product_dir) for f in s.needs}
         opt = {f.label: f.resolve(cruise_id, cruise_dir, product_dir) for f in s.optional}
@@ -284,28 +299,47 @@ def evaluate(cruise_id: str, cruise_dir: Path, product_dir: Callable[[str, str],
         need.update(either)
         lacking = [k for k, v in opt.items() if not v]
         outputs = [p for v in made.values() for p in v]
+        inputs = sorted({p for v in list(need.values()) + list(opt.values()) for p in v})
         have_all = (any(made.values()) if s.makes_any else all(made.values())) if made else False
-        if missing:
-            out.append(StepStatus(s, WAITING, "needs " + ", ".join(missing), outputs))
+        st = StepStatus(s, DONE, "", outputs, inputs)
+        if s.id in holds:
+            reason, since = holds[s.id]
+            st.state, st.detail = HELD, f"held{' since ' + since if since else ''}: {reason}"
+        elif missing:
+            st.state, st.detail = WAITING, "needs " + ", ".join(missing)
         elif lacking:
-            out.append(StepStatus(s, NOT_YET, "no " + ", ".join(lacking) + " yet", outputs))
+            st.state, st.detail = NOT_YET, "no " + ", ".join(lacking) + " yet"
         elif not have_all:
-            out.append(StepStatus(s, READY, "inputs present, not run yet", outputs))
+            st.state, st.detail = READY, "inputs present, not run yet"
         else:
-            inputs = [p for v in list(need.values()) + list(opt.values()) for p in v]
             newest_in, newest_out = _newest(inputs), _newest(outputs)
+            st.detail = f"{len(outputs)} output file(s)"
+            comp = run_record.compare(cruise_dir, s.id, inputs)
+            if comp:
+                st.record = comp.describe()
             if newest_in > newest_out:
-                f = max(inputs, key=lambda p: p.stat().st_mtime)
-                out.append(StepStatus(s, STALE, f"{f.name} ({_day(newest_in)}) is newer than its outputs "
-                                                f"({_day(newest_out)})", outputs))
-            else:
-                out.append(StepStatus(s, DONE, f"{len(outputs)} output file(s)", outputs))
+                if comp is None:
+                    f = max(inputs, key=lambda p: p.stat().st_mtime)
+                    st.state, st.basis = STALE, FILE_TIMES
+                    st.detail = (f"{f.name} ({_day(newest_in)}) is newer than its outputs ({_day(newest_out)}); "
+                                 f"file times only, no run record")
+                elif comp.changed:
+                    more = f" and {len(comp.changed) - 1} more" if len(comp.changed) > 1 else ""
+                    st.state, st.basis = STALE, CONTENTS
+                    st.detail = f"{Path(comp.changed[0]).name}{more} changed since {comp.describe()}"
+                else:
+                    st.detail += f"; inputs rewritten since, contents unchanged ({comp.describe()})"
+        out.append(st)
     return out
 
 
 def next_step(statuses: list[StepStatus]) -> StepStatus | None:
-    """The first step, in pipeline order, that is ready or out of date."""
+    """The first step, in pipeline order, that is ready or whose inputs changed; failing that, the first one out of
+    date by file times only. Held steps are never offered."""
     for st in statuses:
-        if st.state in (READY, STALE):
+        if st.state == READY or (st.state == STALE and st.basis == CONTENTS):
+            return st
+    for st in statuses:
+        if st.state == STALE:
             return st
     return None
