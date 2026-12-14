@@ -149,3 +149,111 @@ def test_notebooks_are_filtered_by_nbstripout_and_the_start_script_checks_it():
     assert "*.ipynb filter=nbstripout" in attrs
     start = (REPO / "Start-SUNCAT.ps1").read_text(encoding="utf-8")
     assert "filter.nbstripout.clean" in start and ".venv" in start
+
+
+# --- run record and held steps (suncat.run_record) ---------------------------------------------------------------
+
+from suncat import run_record  # noqa: E402
+
+
+def _grid_cruise(c: Path) -> tuple[Path, Path]:
+    now = time.time()
+    out = _touch(c / "L3" / "gridded" / "T1_CTD_01_L3_1m_down.csv", now - 100)
+    inp = _touch(c / "L3" / "CTD" / "CTD_1m_down" / "T1_CTD_01_1m_down.cnv", now - 200)
+    return inp, out
+
+
+def test_a_rewrite_with_the_same_bytes_is_not_a_change(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    inp, _ = _grid_cruise(c)
+    st = _state(c, "grid")
+    run_record.record(c, "grid", st.inputs)
+    inp.write_text("x", encoding="utf-8")                       # same content, new time (a Sea-Bird rerun)
+    st = _state(c, "grid")
+    assert st.state == catalog.DONE and "contents unchanged" in st.detail
+
+
+def test_a_changed_input_is_out_of_date_by_content(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    inp, _ = _grid_cruise(c)
+    run_record.record(c, "grid", _state(c, "grid").inputs)
+    inp.write_text("y", encoding="utf-8")
+    st = _state(c, "grid")
+    assert (st.state, st.basis) == (catalog.STALE, catalog.CONTENTS) and inp.name in st.detail
+
+
+def test_a_new_cast_is_a_change(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    _grid_cruise(c)
+    run_record.record(c, "grid", _state(c, "grid").inputs)
+    _touch(c / "L3" / "CTD" / "CTD_1m_down" / "T1_CTD_02_1m_down.cnv")
+    assert _state(c, "grid").basis == catalog.CONTENTS
+
+
+def test_without_a_record_out_of_date_says_file_times_and_is_offered_last(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    inp, _ = _grid_cruise(c)
+    os.utime(inp, None)
+    sts = catalog.evaluate("T1", c, pp.product_dir)
+    st = next(s for s in sts if s.step.id == "grid")
+    assert st.basis == catalog.FILE_TIMES and "no run record" in st.detail
+    ready = [s for s in sts if s.state == catalog.READY]
+    nxt = catalog.next_step(sts)
+    assert nxt is not None and (nxt.state == catalog.READY if ready else nxt.step.id == "grid")
+
+
+def test_marking_current_needs_a_reason_and_shows_it(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    inp, _ = _grid_cruise(c)
+    os.utime(inp, None)
+    with pytest.raises(ValueError):
+        run_record.record(c, "grid", _state(c, "grid").inputs, how=run_record.MARKED, reason=" ")
+    run_record.record(c, "grid", _state(c, "grid").inputs, how=run_record.MARKED, reason="sandbox reproduced it")
+    st = _state(c, "grid")
+    assert st.state == catalog.DONE and "sandbox reproduced it" in st.record
+
+
+def test_a_held_step_shows_its_reason_and_is_never_next(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    _touch(c / "L3" / "CTD" / "CTD_1m_down" / "T1_CTD_01_1m_down.cnv")
+    assert _state(c, "grid").state == catalog.READY
+    with pytest.raises(ValueError):
+        run_record.set_held(c, "grid", "")
+    run_record.set_held(c, "grid", "positions not in yet")
+    st = _state(c, "grid")
+    assert st.state == catalog.HELD and "positions not in yet" in st.detail
+    assert all(s.step.id != "grid" for s in [catalog.next_step(catalog.evaluate("T1", c, pp.product_dir))] if s)
+    run_record.set_held(c, "grid", None)
+    assert _state(c, "grid").state == catalog.READY
+
+
+def test_status_tool_hold_and_mark_current(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    inp, _ = _grid_cruise(c)
+    os.utime(inp, None)
+    env = {**os.environ, "CTD_PIPELINE_ROOT": str(tmp_path)}
+    tool = [sys.executable, str(REPO / "tools" / "suncat_status.py"), "T1"]
+    r = subprocess.run(tool + ["--mark-current", "grid"], capture_output=True, text=True, env=env)
+    assert r.returncode == 2 and "need --reason" in r.stdout
+    r = subprocess.run(tool + ["--mark-current", "grid", "--reason", "checked by eye"], capture_output=True,
+                       text=True, env=env)
+    assert r.returncode == 0 and "marked grid current" in r.stdout, r.stdout + r.stderr
+    r = subprocess.run(tool + ["--hold", "sections", "--reason", "no positions", "--json"], capture_output=True,
+                       text=True, env=env)
+    j = json.loads(r.stdout)
+    by = {s["id"]: s for s in j["steps"]}
+    assert by["grid"]["state"] == catalog.DONE and "checked by eye" in by["grid"]["record"]
+    assert by["sections"]["state"] == catalog.HELD
+
+
+def test_run_notebook_records_a_catalogue_step_after_success(tmp_path, monkeypatch):
+    c = _cruise(tmp_path, monkeypatch)
+    _grid_cruise(c)
+    sys.path.insert(0, str(REPO / "tools"))
+    import run_notebook
+    step = next(s for s in catalog.STEPS if s.id == "grid")
+    run_notebook.note_run(REPO / step.runner, ["CRUISE_ID=T1"])
+    entry = run_record.read(c)["grid"]
+    assert entry["how"] == run_record.RUN and any(k.endswith("T1_CTD_01_1m_down.cnv") for k in entry["inputs"])
+    run_notebook.note_run(REPO / "tools" / "run_notebook.py", ["CRUISE_ID=T1"])     # not a step: nothing written
+    assert set(run_record.read(c)) == {"grid"}

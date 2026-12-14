@@ -160,6 +160,14 @@ python tools/run_notebook.py processing_scripts/notebook/step08_grid_l3.ipynb --
 for an input, or not applicable yet, the decisions on record, and the next step to run (`--list` describes every
 step). The steps are defined once, in `suncat.catalog`.
 
+"Out of date" is judged by content where it can be. Every step run through `tools/run_notebook.py` records what
+its inputs were (size, time and SHA-256, in the cruise's git-ignored `_audit/run_record.json`), so a Sea-Bird rerun
+that rewrites the `.cnv` files with the same bytes no longer marks everything downstream. A step with no record yet
+is judged by file times alone and shown as `out of date?`. Two decisions are written with a reason that stays on
+show: `--hold STEP --reason "..."` (left until an input arrives; never offered as next, `--release` undoes it) and
+`--mark-current STEP --reason "..."` (outputs known to match their inputs, for example after a sandbox reprocess
+reproduced them). Changes to the code are not tracked: a step whose notebook changed is not called out of date.
+
 | # | Step | Writes | Then |
 |---|---|---|---|
 | 1 | `step01_run_sbe_processing_v2.py` (PyCharm; dry run first) | L1/CTD stages, L3/CTD/CTD_1m_down, L2/CTD/Bottle | |
@@ -426,7 +434,7 @@ instruments:
 
 | Script | What it does |
 |---|---|
-| `tools/suncat_status.py <CRUISE>` | Each step's status for a cruise, the decisions on record and the next step; `--list` for what every step does, `--json` for the control panel |
+| `tools/suncat_status.py <CRUISE>` | Each step's status for a cruise, the decisions on record and the next step; `--list` for what every step does, `--json` for the control panel; `--hold`, `--release`, `--mark-current` with `--reason` |
 | `tools/run_notebook.py` | Runs a notebook from the command line with settings overridden (`--set NAME=value`), optionally at another git revision; never writes outputs into the repo |
 | `tools/set_suna_time_offset.py`, `set_suna_slow_casts.py`, `set_suna_calibration.py` | Write (or `--show`) the per-cruise SUNA settings in section 4 |
 | `tools/make_stations_table.py` | `stations.csv` from the `.cnv` NMEA header fixes, else the nutrient file through the pairing audit |
