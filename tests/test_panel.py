@@ -121,12 +121,27 @@ def test_the_widgets_build_in_every_view(cruise):
     assert texts and texts[0].description == "Reason"
 
 
-def test_the_notebook_is_clean_and_uses_the_panel():
-    nb = json.loads((REPO / "processing_scripts" / "notebook" / "SUNCAT_control_panel.ipynb").read_text("utf-8"))
+NB = "processing_scripts/notebook/SUNCAT_control_panel.ipynb"
+
+
+def test_the_notebook_uses_the_panel():
+    nb = json.loads((REPO / NB).read_text("utf-8"))
     code = [c for c in nb["cells"] if c["cell_type"] == "code"]
     assert len(code) == 1 and "from suncat.panel import show" in "".join(code[0]["source"])
-    assert all(not c["outputs"] and c["execution_count"] is None for c in code)
     assert nb["metadata"]["kernelspec"]["name"] == "python3"
+
+
+def test_the_notebook_git_sees_has_no_outputs():
+    """The copy in git's index, not the working file: a notebook saved in JupyterLab keeps its outputs on disk, and
+    nbstripout removes them when git reads it. This checks what would be committed."""
+    import subprocess
+    r = subprocess.run(["git", "-C", str(REPO), "show", f":{NB}"], capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        pytest.skip("not a git checkout, or the notebook is not staged")
+    nb = json.loads(r.stdout)
+    code = [c for c in nb["cells"] if c["cell_type"] == "code"]
+    assert all(not c.get("outputs") and c.get("execution_count") is None for c in code)
+    assert "widgets" not in nb["metadata"]
 
 
 def test_seabird_stage_folders_are_one_row(cruise):
