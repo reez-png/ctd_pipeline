@@ -15,8 +15,11 @@ The repository holds two things:
 - **The cruise notebooks and scripts** (`processing_scripts/notebook/`, `tools/`) that use it to turn raw
   instrument files into calibrated, flagged products, organised by cruise under L0 to L3.
 
-Built on, and checked against, two cruises: P45_06 (April 2026, 11 casts) and P45_07 (31 casts). What the pipeline
-recovers on them, and what it cannot yet settle, is in [`docs/VALIDATION.md`](docs/VALIDATION.md).
+Built on, and checked against, three cruises: P45_06 (April 2026, 11 casts), P45_07 (July and August 2026, 31
+casts) and P45_08 (December 2026, 10 casts). On 12 Dec 2026 each was rebuilt from its raw files with a fresh copy
+of the code and matched its products file for file (P45_08 up to the inputs it still lacks: bottle nitrate,
+chlorophyll bottles, station positions). What the pipeline recovers on them, and what it cannot yet settle, is in
+[`docs/VALIDATION.md`](docs/VALIDATION.md).
 
 Contents: [instruments](#1-the-instruments-it-is-built-for) ·
 [install](#2-install) · [data levels](#3-data-levels-and-layout) · [running a cruise](#4-running-a-cruise) ·
@@ -28,7 +31,7 @@ Contents: [instruments](#1-the-instruments-it-is-built-for) ·
 
 ## 1. The instruments it is built for
 
-One instrument suite, the same on P45_06 and P45_07, under one configuration file (`19-8460.xmlcon`):
+One instrument suite, the same on P45_06, P45_07 and P45_08, under one configuration file (`19-8460.xmlcon`):
 
 | Instrument | Serial | Calibration | Reaches the pipeline as |
 |---|---|---|---|
@@ -38,7 +41,7 @@ One instrument suite, the same on P45_06 and P45_07, under one configuration fil
 | WET Labs C-Star transmissometer, 25 cm path | 2655 | 10 Sep 2025 | `CStarAt0` |
 | Sea-Bird ECO V2 (chlorophyll at 470 and 435 nm excitation, backscatter at 700 nm), on the CTD's RS-232 port | 10043 | characterization 8 Sep 2025 | `flECO-AFL` (470 nm chlorophyll); `flECO-AFL1` (most likely 435 nm, not used); backscatter not exported |
 | Sea-Bird SUNA V2 nitrate, open path, own logger and clock | 2503 | `SNA2503C.cal`; saltwater verification 20 Aug 2025 | raw SATSLF frames (`.CSV`), merged by time |
-| Sea-Bird SBE 55 ECO water sampler (Niskins) | not in the `.xmlcon` | | `.afm` auto-fire log per cast (P45_07 only) |
+| Sea-Bird SBE 55 ECO water sampler (Niskins) | not in the `.xmlcon` | | `.afm` auto-fire log per cast (P45_07 and P45_08) |
 
 Two facts about this suite shape the processing (details in
 [`docs/PROCESSING_PARAMETERS.md`](docs/PROCESSING_PARAMETERS.md)):
@@ -168,7 +171,8 @@ run command or a notebook default cannot change them silently:
 | `suna_time_offsets.csv` | the SUNA clock offset, per cast | `tools/set_suna_time_offset.py` | step02 |
 | `suna_response.csv` | casts with a slow SUNA response | `tools/set_suna_slow_casts.py` | step02b, step06, step08 |
 | `suna_calibration.json` | the Stage 3 calibration: `fit` from this cruise's bottles, or `adopted` with its source | `tools/set_suna_calibration.py` | step03 (required) |
-| `stations.csv` (or `<CRUISE>_CTD_cast_summary.csv`) | each cast's start time and position | `tools/make_stations_table.py` | step06, step07, step08 (solar time) |
+| `stations.csv` (or `<CRUISE>_CTD_cast_summary.csv`) | each cast's start time and position | `tools/make_stations_table.py` | step06, step07, step08 (solar time), `tools/export_btl_pierre.py` |
+| `ctd_bad_bins.csv` (optional) | bins to blank for a known instrument problem, with the reason (section 3) | you | step04, step05, step06, step08 |
 | `bottle_nitrate/`, `chla/`, `winkler_oxygen/` | discrete samples (templates show the columns) | you, the bottle builders | step02b, step03, step07 |
 
 **Before the first run**
@@ -267,7 +271,7 @@ nitrate and calibrated chlorophyll averaged onto the same bins from flagged-clea
 
 ### step04 to step06: figures and tables
 
-step04 profile figures and readable tables, with the nitrate and calibrated chlorophyll from step08's grid; step05 cline, DCM and mixed-layer diagnostics; step06 cross-shelf
+step04 profile figures and readable tables, with the nitrate and calibrated chlorophyll from step08's grid; step05 cline, DCM and mixed-layer diagnostics (no DCM where the fluorometer recorded nothing, with the reason in `dcm_note`); step06 cross-shelf
 sections, with step08's nitrate and red ticks where the down/up check flags a bin.
 
 ### The CTD QC layer (step00a to step00e)
@@ -356,9 +360,16 @@ What the cruises showed, each with its evidence in [`docs/VALIDATION.md`](docs/V
   kept, and casts 04 to 06 keep 6 to 21, so step03-based fits there rest mostly on the up-casts. To be checked in
   step01's Loop Edit stage.
 - **P45_06's bottle depths are targets**; the homogeneous-layer check shows that does not move its calibration.
+- **P45_08 cast 09 touched the seafloor** at about 71 dbar. Its two deepest down-cast bins are blanked
+  (`ctd_bad_bins.csv`; the deepest read 33.99 PSU against 35.75 to 35.80 above), and its up-cast salinity is off by
+  a median 1.36 PSU, consistent with sediment in the conductivity cell. No bottle depends on that up-cast.
+- **The top 2 dbar need no flag.** Down against up, the top bin agrees better than the 10 dbar reference band below
+  the old Section start (larger on 10 of 42 casts for temperature, sign test p = 0.001; 13 of 42 for salinity,
+  p = 0.020), with six P45_07 casts as exceptions, listed in VALIDATION.
 - **The ECO's chlorophyll gain differs 2.2-fold between cruises**, and P45_06's upper-layer bottles read low
   against its deeper ones; the `.xmlcon` lacks the ECO's Legacy coefficients. P45_07 lost the ECO entirely from
-  cast 13 (both channels at 0 counts for 19 casts).
+  cast 13 (both channels at 0 counts for 19 casts). P45_08 lost it on casts 01 to 07 (a baud-rate
+  mismatch, fixed on board; casts 08 to 11 normal).
 - **The daylight and PAR rules for quenching** agree on 87 to 95% of bins, but move the bottle fits little; the
   daylight rule is kept and both flags are carried.
 
@@ -413,6 +424,8 @@ instruments:
 | `build_bottle_nitrate_table.py` | Bottle mode: `.btl` firings to `<CRUISE>_bottle_ctd.csv`, joined to lab nitrate by cast and Niskin |
 | `build_bottle_table.py` | Without `.btl`: pairs bottles to casts by time, carries hand flags, reports the CTD's stops against the sheet depths |
 | `tools/export_btl_pierre.py <CRUISE>` | `.btl` files to Pierre's 26-column bottle template, the full statistics, and notes on every blank or derived column |
+| `tools/compare_products.py <before> <after>` | Compares two cruise product trees file by file and column by column: rows added or removed, values moved, columns changed, files only on one side |
+| `tools/near_surface_legs_check.py <CRUISE> ...` | Down against up per 1 dbar bin in the top, regained and reference bands, per cast |
 | `combine_readable_profiles.py` | Stacks step04's readable tables into one cruise table |
 | `cnv_to_csv.py`, `verify_reproducibility.py`, `step03_run_report.py` | `.cnv` to CSV; compare two step01 runs; a readable step03 report |
 
@@ -420,7 +433,7 @@ instruments:
 
 ## 9. Tests, baseline and CI
 
-`pytest -q` runs the suite (245 tests on a machine with the cruise data, Nov 2026; tests that need cruise data or
+`pytest -q` runs the suite (about 320 tests on a machine with the cruise data, Dec 2026; tests that need cruise data or
 the Sea-Bird software skip elsewhere). GitHub Actions runs it on Python 3.10 to 3.12 on every push. Notebook tests
 run the real notebooks on synthetic cruises through `tools/run_notebook.py`. `tools/make_baseline.py` freezes the
 current L2 products under `tests/baseline/local/` (git-ignored); `tests/test_baseline_products.py` then reports any

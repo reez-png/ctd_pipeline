@@ -1,11 +1,13 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "OMI CTD + SUNA Processing Pipeline"
+title: "SUNCAT: SUNA and CTD Analysis Toolkit"
 abstract: >-
-  Cruise-centric processing, quality control, and calibration pipeline for Sea-Bird CTD casts and
-  rosette-mounted SUNA nitrate, with discrete-sample productivity calibration (chlorophyll
-  fluorescence against extracted chlorophyll-a; a dormant SBE 43 versus Winkler oxygen path), for
-  the Ghana shelf, Gulf of Guinea.
+  Cruise-centric processing, quality control and calibration of Sea-Bird SBE 19plus V2 CTD casts
+  and a rosette-mounted SUNA V2 nitrate sensor, from raw files to gridded 1 dbar profiles: Sea-Bird
+  batch processing, SUNA spectral QC, clock and response-time correction, bottle calibration
+  following Zheng et al. (2024), chlorophyll fluorescence calibrated against extracted chlorophyll-a,
+  and a dormant SBE 43 versus Winkler oxygen path. Built for the Ocean Margins Initiative on the
+  Ghana shelf, Gulf of Guinea, and checked on cruises P45_06, P45_07 and P45_08 (2026).
 type: software
 authors:
   - family-names: "Edusei"
@@ -21,7 +23,7 @@ authors:
   #   given-names: "Andrew"
   #   affiliation: "..."
   #   orcid: "https://orcid.org/..."
-version: "0.1.0"
+version: "2026.11.11"
 date-released: "2026-10-27"
 license: MIT
 repository-code: "https://github.com/reez-png/ctd_pipeline"
