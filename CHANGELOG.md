@@ -6,6 +6,7 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
 ## [Unreleased] - Nov 2026
 
 ### Added
+- `tools/compare_table.py`: two versions of a table cell by cell (row, column, before, after); `--panel CRUISE STEP` for the panel's last copy. The panel saves each run's log and result beside the copy and shows the last run.
 - Control panel: `processing_scripts/notebook/SUNCAT_control_panel.ipynb` on `suncat.panel`, with Results, Run and Learn views. Runs only rerun-safe steps, after a confirmation; copies the outputs it replaces and compares them afterwards (byte-identical, or which columns moved and by how much); hold, release and mark current with a reason, now also recording who (`by`). Sea-Bird processing and decisions stay outside it. `tests/test_panel.py`.
 - `suncat.run_record`: each step's inputs recorded by content after `tools/run_notebook.py` runs it (`--no-record` to skip), so out of date means an input changed, not that it was rewritten; steps with no record say "file times only". Held steps (`metadata/held_steps.csv`) and steps marked current, each with a reason, via `tools/suncat_status.py --hold / --release / --mark-current`. The station positions decision counts rows with `lat_deg` filled.
 - `Start-SUNCAT.ps1` opens JupyterLab in the repository with `.venv`, after checking for JupyterLab, the widgets, nbstripout and its git filter; the `lab` extra installs them. Groundwork for the control panel.
@@ -33,6 +34,7 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
   Tests: tests/test_reprocess_tools.py.
 
 ### Changed
+- Station positions is no longer run from the panel: stations.csv holds hand-filled positions and the tool only prints without --write, so a panel run was a dry run recorded as a run (found 15 Dec 2026 on P45_06). Steps run by a person carry a `manual` note. A run that writes none of its outputs is not recorded (panel and run_notebook). `suncat_status.py --forget STEP`.
 - `suncat.catalog`, from its first real run on P45_07 and P45_08: the merge no longer needs `suna_cast_map.csv` (step02 proposes one by time overlap); positions count only when `lat_deg` (or the cast summary's `latitude_start`) is filled, so P45_08's empty stations.csv no longer makes the sections "ready"; an out-of-date step names the newer input and both dates.
 - Docs: README brought up to date for three cruises (P45_08), the 12 Dec 2026 rebuild from raw files, the bad-bins file, step05's DCM rule, P45_08 cast 09 and the top-2-dbar check, and two tools. `CITATION.cff` renamed to SUNCAT with the package's calendar version; `docs/RELEASING.md` sets out the Zenodo DOI release; `tests/test_citation_metadata.py` keeps the two versions equal.
 - Docs: the step01 walkthrough states SBE Data Processing 7.26.7, the version installed and used for the 11 Dec 2026 reruns (it said 7.26.4). VALIDATION records P45_08's ECO outage on casts 01 to 07 (baud-rate mismatch, fixed on board; casts 08 to 11 normal).

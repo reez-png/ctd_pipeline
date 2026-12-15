@@ -90,7 +90,11 @@ rerun: it says what it will rewrite and asks first, copies the outputs it replac
 keeps the newest three copies per step, and compares old and new outputs afterwards; hold, release or mark current
 with a reason) and **Learn** (what every step reads and writes, and what each decision means). It never runs
 Sea-Bird processing and never changes a calibration or other decision: those stay with their own tools and the person
-responsible. A lock file stops two panels running steps on one cruise at the same time.
+responsible. A lock file stops two panels running steps on one cruise at the same time. Each run's log and result
+(which files changed, and which cells of each changed table, before and after) are saved beside the copy as
+`_panel_run.log` and `_panel_result.txt`, and the Run view shows the last run of each step. A run that writes none
+of its outputs (a dry run) is not recorded as a run. `tools/compare_table.py BEFORE AFTER` (or `--panel CRUISE STEP`)
+gives the same cell-by-cell comparison from a terminal.
 
 **Try it without cruise data.** `cruises/_EXAMPLE` (three synthetic casts) runs the whole path after step01, from
 the SUNA QA to step08 and the figures, and recovers what was planted in it; the order and the expected numbers are
@@ -443,7 +447,7 @@ instruments:
 
 | Script | What it does |
 |---|---|
-| `tools/suncat_status.py <CRUISE>` | Each step's status for a cruise, the decisions on record and the next step; `--list` for what every step does, `--json` for the control panel; `--hold`, `--release`, `--mark-current` with `--reason` |
+| `tools/suncat_status.py <CRUISE>` | Each step's status for a cruise, the decisions on record and the next step; `--list` for what every step does, `--json` for the control panel; `--hold`, `--release`, `--mark-current` with `--reason`; `--forget` drops a run record |
 | `tools/run_notebook.py` | Runs a notebook from the command line with settings overridden (`--set NAME=value`), optionally at another git revision; never writes outputs into the repo |
 | `tools/set_suna_time_offset.py`, `set_suna_slow_casts.py`, `set_suna_calibration.py` | Write (or `--show`) the per-cruise SUNA settings in section 4 |
 | `tools/make_stations_table.py` | `stations.csv` from the `.cnv` NMEA header fixes, else the nutrient file through the pairing audit |
