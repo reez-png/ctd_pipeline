@@ -92,7 +92,8 @@ class Step:
     makes_any: bool = False                # True: one of `makes` is enough (stations.csv or the cast summary)
     group: str = ""
     decision: str = ""                     # the decision this step informs, if any (see DECISIONS)
-    rerun_safe: bool = True                # False: needs the Sea-Bird software or a person at the controls
+    rerun_safe: bool = True                # False: run by a person from a terminal, never from the panel
+    manual: str = ""                       # for those: how, in a sentence
 
     def command(self, cruise_id: str) -> str:
         if self.how == "notebook":
@@ -123,7 +124,8 @@ STEPS: tuple[Step, ...] = (
          f"{NOTEBOOKS}/step01_run_sbe_processing_v2.py", "terminal",
          needs=(P("ctd_raw", "*.hex", "raw CTD files (L0/CTD)"),),
          makes=(P("ctd_derived", "*.cnv", "derived casts (L1/CTD/Derived)"), CTD_1S, BIN_1M),
-         group="CTD", rerun_safe=False),
+         group="CTD", rerun_safe=False,
+         manual="Needs SBE Data Processing: run it from a terminal, dry run first, then --run."),
     Step("suna_inventory", "SUNA inventory", "Lists every raw SUNA file and checks the instrument's health "
          "(lamp, humidity, frame counts) before anything uses its data.",
          f"{NOTEBOOKS}/suna/step00_suna_inventory.ipynb", "notebook",
@@ -189,7 +191,10 @@ STEPS: tuple[Step, ...] = (
          needs=(CNV,), makes=(C("metadata/stations.csv", "stations.csv"),
                               C("metadata/{CRUISE}_CTD_cast_summary.csv", "cast summary")),
          makes_any=True, group="Positions",
-         decision="stations"),
+         decision="stations", rerun_safe=False,
+         manual="stations.csv also holds positions filled in by hand. Run the tool from a terminal: without "
+                "--write it only prints the table; compare that with stations.csv, and replace the file "
+                "(--write --force) only after keeping the hand-filled positions."),
     Step("grid", "L3 gridding", "Puts the CTD, nitrate and chlorophyll on the same 1 dbar down-cast bins, with "
          "their flags.",
          f"{NOTEBOOKS}/step08_grid_l3.ipynb", "notebook",

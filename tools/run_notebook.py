@@ -86,6 +86,8 @@ def main(argv=None) -> int:
     from nbclient import NotebookClient
     from nbclient.exceptions import CellExecutionError
 
+    import time
+    started = time.time()
     nb = load(a.notebook, a.rev)
     for line in apply_settings(nb, a.set):
         print("  " + line)
@@ -112,12 +114,12 @@ def main(argv=None) -> int:
         nbformat.write(nb, a.save)
         print("executed copy ->", a.save)
     if status == 0 and not a.rev and not a.no_record:
-        note_run(a.notebook, a.set)
+        note_run(a.notebook, a.set, started)
     print("FAILED" if status else "OK")
     return status
 
 
-def note_run(notebook: Path, settings: list[str]) -> None:
+def note_run(notebook: Path, settings: list[str], started: float = 0.0) -> None:
     """Record the step's inputs after a successful run (see the module docstring). Never fails the run."""
     cruise = next((v.strip().strip("'\"") for n, _, v in (x.partition("=") for x in settings)
                    if n.strip() == "CRUISE_ID"), None)
@@ -133,6 +135,10 @@ def note_run(notebook: Path, settings: list[str]) -> None:
         if step is None:
             return
         cdir = pp.cruise_dir(cruise)
+        outputs = [p for f in step.makes for p in f.resolve(cruise, cdir, pp.product_dir)]
+        if not run_record.wrote_outputs(outputs, started):
+            print(f"run record: not written ({step.id} wrote none of its output files)")
+            return
         inputs = catalog.step_inputs(step, cruise, cdir, pp.product_dir)
         run_record.record(cdir, step.id, inputs, how=run_record.RUN, repo=repo)
         print(f"run record: {step.id}, {len(inputs)} input file(s)")

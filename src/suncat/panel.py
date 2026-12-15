@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -82,17 +83,26 @@ def _rel(p: Path, base: Path) -> str:
         return p.resolve().as_posix().lstrip("/").replace(":", "")
 
 
-def snapshot(cruise_dir: Path, step_id: str, outputs: list[Path]) -> Path | None:
-    """Copy a step's current outputs to _audit/panel_before/<step>_<time>/ (paths kept relative to the cruise
-    folder), keeping the newest SNAPSHOTS_KEPT copies per step. None if there is nothing to copy or the set is
-    larger than SNAPSHOT_LIMIT_BYTES."""
-    if not outputs or sum(p.stat().st_size for p in outputs) > SNAPSHOT_LIMIT_BYTES:
-        return None
+RUN_LOG, RESULT = "_panel_run.log", "_panel_result.txt"      # kept beside the copy; not outputs
+
+
+def new_run_dir(cruise_dir: Path, step_id: str) -> Path:
+    """A folder for one panel run, _audit/panel_before/<step>_<time>/, keeping the newest SNAPSHOTS_KEPT per step."""
     root = cruise_dir / SNAPSHOTS
     old = sorted(root.glob(f"{step_id}_2*")) if root.is_dir() else []
     for d in old[:max(len(old) - (SNAPSHOTS_KEPT - 1), 0)]:
         shutil.rmtree(d, ignore_errors=True)
     dest = root / f"{step_id}_{datetime.now():%Y%m%d_%H%M%S_%f}"
+    dest.mkdir(parents=True)
+    return dest
+
+
+def snapshot(cruise_dir: Path, step_id: str, outputs: list[Path], dest: Path | None = None) -> Path | None:
+    """Copy a step's current outputs into a run folder (paths kept relative to the cruise folder). None if there
+    is nothing to copy or the set is larger than SNAPSHOT_LIMIT_BYTES."""
+    if not outputs or sum(p.stat().st_size for p in outputs) > SNAPSHOT_LIMIT_BYTES:
+        return None
+    dest = dest or new_run_dir(cruise_dir, step_id)
     for p in outputs:
         target = dest / _rel(p, cruise_dir)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -113,7 +123,8 @@ def compare_outputs(cruise_dir: Path, before: Path, after: list[Path]) -> list[F
         sys.path.insert(0, str(REPO / "tools"))
     import compare_products as cp
 
-    old = {p.relative_to(before).as_posix(): p for p in before.rglob("*") if p.is_file()}
+    old = {p.relative_to(before).as_posix(): p for p in before.rglob("*")
+           if p.is_file() and not p.name.startswith("_panel_")}
     new = {_rel(p, cruise_dir): p for p in after}
     out = []
     for k in sorted(set(old) | set(new)):
@@ -156,8 +167,8 @@ class Busy(RuntimeError):
 
 def run_step(step: catalog.Step, cruise: str, cruise_dir: Path, on_line: Callable[[str], None] = print) -> int:
     """Run one step to completion, streaming its output; a lock file stops two panels running on one cruise at
-    once. A script step that succeeds is written to the run record here (notebooks are recorded by
-    run_notebook.py). Returns the exit code."""
+    once. A script step that succeeds and wrote at least one of its outputs is written to the run record here
+    (notebooks are recorded by run_notebook.py, under the same rule). Returns the exit code."""
     if not step.rerun_safe:
         raise ValueError(f"{step.title} is not run from the panel")
     lock = cruise_dir / LOCK
@@ -169,6 +180,7 @@ def run_step(step: catalog.Step, cruise: str, cruise_dir: Path, on_line: Callabl
                    f"if none is, delete {lock}") from None
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(f"{step.id} since {datetime.now():%d %b %H:%M}, pid {os.getpid()}")
+    started = time.time()
     try:
         env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
         proc = subprocess.Popen(command(step, cruise), cwd=str(REPO), env=env, stdout=subprocess.PIPE,
@@ -179,8 +191,12 @@ def run_step(step: catalog.Step, cruise: str, cruise_dir: Path, on_line: Callabl
         code = proc.wait()
         if code == 0 and step.how == "script":
             pp = _pp()
-            run_record.record(cruise_dir, step.id, catalog.step_inputs(step, cruise, cruise_dir, pp.product_dir),
-                              how=run_record.RUN, repo=REPO)
+            outputs = [p for f in step.makes for p in f.resolve(cruise, cruise_dir, pp.product_dir)]
+            if run_record.wrote_outputs(outputs, started):
+                run_record.record(cruise_dir, step.id, catalog.step_inputs(step, cruise, cruise_dir, pp.product_dir),
+                                  how=run_record.RUN, repo=REPO)
+            else:
+                on_line(f"\n(panel) {step.title} wrote none of its output files, so it is not recorded as run.\n")
         return code
     finally:
         lock.unlink(missing_ok=True)
@@ -286,6 +302,32 @@ def changes_table(changes: list[FileChange]) -> str:
     return CSS + f"<p><b>Compared with before:</b> {e(head)}</p>" + body
 
 
+def changes_text(cruise_dir: Path, before: Path, changes: list[FileChange], cell_limit: int = 60) -> str:
+    """The comparison as plain text, with the changed cells of each changed table (tools/compare_table.py)."""
+    if str(REPO / "tools") not in sys.path:
+        sys.path.insert(0, str(REPO / "tools"))
+    import compare_table
+    n = {k: sum(1 for c in changes if c.change == k) for k in ("unchanged", "changed", "new", "removed")}
+    lines = ["Compared with before: " + (", ".join(f"{v} {k}" for k, v in n.items() if v) or "no output files")]
+    lines += [f"  {c.change} | {c.file} | {c.detail}" for c in changes if c.change != "unchanged"]
+    for c in changes:
+        if c.change == "changed" and Path(c.file).suffix.lower() in (".csv", ".cnv"):
+            try:
+                lines.append(compare_table.report(before / c.file, cruise_dir / c.file, limit=cell_limit))
+            except Exception as exc:
+                lines.append(f"  (cells of {c.file} not compared: {type(exc).__name__})")
+    return "\n".join(lines)
+
+
+def last_run(cruise_dir: Path, step_id: str) -> tuple[Path, list[str]] | None:
+    """The newest panel run of a step that saved a result: its folder and the result's lines."""
+    root = cruise_dir / SNAPSHOTS
+    runs = sorted(d for d in root.glob(f"{step_id}_2*") if (d / RESULT).is_file()) if root.is_dir() else []
+    if not runs:
+        return None
+    return runs[-1], (runs[-1] / RESULT).read_text(encoding="utf-8", errors="replace").splitlines()
+
+
 def learn_html() -> str:
     parts = [CSS, """<p>The pipeline turns a cruise's raw instrument files into checked, calibrated products, in levels:
 <b>L0</b> raw files as they came off the instruments (never changed); <b>L1</b> converted and first checks;
@@ -305,7 +347,7 @@ down as a <i>decision</i>, with its reason, and the steps read it from there.</p
         dec = next((d.title for d in catalog.DECISIONS if d.id == s.decision), "")
         extra = (f"<br><i>May be missing by design:</i> {e(maybe)}" if maybe else "") + \
                 (f"<br><i>Informs the decision:</i> {e(dec)}" if dec else "") + \
-                ("" if s.rerun_safe else "<br><i>Run by hand with the Sea-Bird software, dry run first.</i>")
+                ("" if s.rerun_safe else f"<br><i>Run by a person, not from the panel:</i> {e(s.manual)}")
         parts.append(f"<tr><td><b>{e(s.title)}</b></td><td>{e(s.purpose)}<br><i>Reads:</i> {e(reads)}"
                      f"<br><i>Writes:</i> {e(writes)}{extra}<br><code>{e(s.command('<CRUISE>'))}</code></td></tr>")
     parts.append("</table><h4>Decisions</h4><table class='sc-table'>")
@@ -409,6 +451,12 @@ class Panel:
             info.value = (CSS + f"<p>{e(s.purpose)}</p><p>{chip(st)} {e(st.detail)}</p>"
                           f"<p class='sc-note'>{len(st.inputs)} input file(s), {len(st.outputs)} output file(s). "
                           f"Runs: <code>{e(s.command(c))}</code></p>")
+            prev = last_run(cdir, s.id)
+            if prev:
+                folder, lines = prev
+                info.value += ("<p class='sc-note'><b>Last run from the panel:</b> " + e(" ".join(lines[1:3]))
+                               + (f"<br>{e(lines[3])}" if len(lines) > 3 else "")
+                               + f"<br>Full result: {e(_rel(folder / RESULT, cdir))}</p>")
             blocked = st.state in (catalog.WAITING, catalog.NOT_YET, catalog.HELD) or self.running
             go.disabled = blocked
             go.description = "Run again" if st.state == catalog.DONE else "Run"
@@ -434,21 +482,37 @@ class Panel:
             self.running, go.disabled = True, True
             log.clear_output()
             result.value = ""
-            before = None
-            if keep.value:
-                before = snapshot(cdir, st.step.id, st.outputs)
-                if before is None and st.outputs:
-                    msg.value = "<p>The outputs are too large to copy; running without a comparison.</p>"
+            run_dir = new_run_dir(cdir, st.step.id)
+            before = snapshot(cdir, st.step.id, st.outputs, run_dir) if keep.value else None
+            if keep.value and before is None and st.outputs:
+                msg.value = "<p>The outputs are too large to copy; running without a comparison.</p>"
             msg.value += f"<p>Running {e(st.step.title)} ...</p>"
+            lines: list[str] = []
+            t0 = datetime.now()
+
+            def line_out(line: str) -> None:
+                lines.append(line)
+                log.append_stdout(line)
 
             def work():
                 try:
-                    code = run_step(st.step, c, cdir, lambda line: log.append_stdout(line))
+                    code = run_step(st.step, c, cdir, line_out)
                     after = catalog.evaluate(c, cdir, pp.product_dir, [st.step])[0]
                     text = f"<p><b>{'Finished' if code == 0 else 'FAILED'}</b> (exit {code}).</p>"
+                    saved = [f"{st.step.title} on {c}",
+                             f"started {t0:%d %b %Y %H:%M}, ended {datetime.now():%H:%M}, by {run_record._user()};",
+                             f"exit {code}: {'finished' if code == 0 else 'FAILED'}."]
                     if before is not None:
-                        text += changes_table(compare_outputs(cdir, before, after.outputs))
-                        text += f"<p class='sc-note'>The earlier outputs are kept in {e(_rel(before, cdir))}.</p>"
+                        changes = compare_outputs(cdir, before, after.outputs)
+                        text += changes_table(changes)
+                        saved.append(changes_text(cdir, before, changes))
+                    else:
+                        saved.append("Not compared (no copy of the earlier outputs).")
+                    text += (f"<p class='sc-note'>Saved with the run{', cell by cell' if before is not None else ''}: "
+                             f"{e(_rel(run_dir / RESULT, cdir))}"
+                             + (" (the earlier outputs are kept beside it)" if before is not None else "") + ".</p>")
+                    (run_dir / RUN_LOG).write_text("".join(lines), encoding="utf-8")
+                    (run_dir / RESULT).write_text("\n".join(saved) + "\n", encoding="utf-8")
                     result.value = text
                 except Busy as exc:
                     result.value = f"<p><b>Not run:</b> {e(str(exc))}</p>"

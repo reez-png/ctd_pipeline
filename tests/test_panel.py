@@ -159,3 +159,58 @@ def test_calibration_values_are_shown_to_four_figures(cruise):
     d = next(x for x in catalog.DECISIONS if x.id == "suna_calibration")
     v = panel.decision_value(cruise, d)
     assert "a1 0.8797" in v and "a0 -0.4972" in v and "0.87972" not in v
+
+
+# --- run safety and saved results (15 Dec 2026) ------------------------------------------------------------------
+
+def test_steps_a_person_runs_say_how_and_stations_is_one_of_them():
+    manual = {s.id: s for s in catalog.STEPS if not s.rerun_safe}
+    assert {"sbe", "stations"} <= set(manual)
+    assert all(s.manual for s in manual.values())
+    assert "--force" in manual["stations"].manual
+
+
+def test_a_run_that_writes_nothing_is_not_recorded(cruise, tmp_path):
+    _write(cruise / "metadata" / "in.txt", "1")
+    _write(cruise / "out.txt", "old")
+    import time as _t
+    old = _t.time() - 3600
+    os.utime(cruise / "out.txt", (old, old))
+    step = _script_step(tmp_path, "print('dry run: not written')\n")
+    lines = []
+    assert panel.run_step(step, "T1", cruise, lines.append) == 0
+    assert "fake" not in run_record.read(cruise) and "not recorded as run" in "".join(lines)
+
+
+def test_forget_drops_a_record(cruise):
+    _write(cruise / "metadata" / "in.txt", "1")
+    run_record.record(cruise, "grid", [cruise / "metadata" / "in.txt"])
+    assert run_record.forget(cruise, "grid") and not run_record.forget(cruise, "grid")
+    assert "grid" not in run_record.read(cruise)
+
+
+def test_compare_table_names_the_cells(tmp_path):
+    sys.path.insert(0, str(REPO / "tools"))
+    import compare_table
+    a = _write(tmp_path / "a.csv", "cast,tau_s,note\nC01,7.8,x\nC02,35.0,y\nC03,1.0,z\n")
+    b = _write(tmp_path / "b.csv", "cast,tau_s,note\nC01,7.8,x\nC02,35.06,y\nC04,2.0,w\n")
+    key, gone, new, cells = compare_table.changed_cells(a, b)
+    assert key == "cast" and gone == ["C03"] and new == ["C04"]
+    assert cells == [("C02", "tau_s", 35.0, 35.06)]
+    text = compare_table.report(a, b)
+    assert "C02" in text and "35 -> 35.06" in text and "(+0.06)" in text
+
+
+def test_the_result_is_saved_with_the_run_and_read_back(cruise):
+    t = _write(cruise / "_audit" / "suna" / "T1__x.csv", "cast,v\nA,1\nB,2\n")
+    run_dir = panel.new_run_dir(cruise, "lag_diagnosis")
+    before = panel.snapshot(cruise, "lag_diagnosis", [t], run_dir)
+    _write(t, "cast,v\nA,1\nB,3\n")
+    changes = panel.compare_outputs(cruise, before, [t])
+    text = panel.changes_text(cruise, before, changes)
+    (run_dir / panel.RESULT).write_text("Lag on T1\nstarted x\nexit 0: finished.\n" + text + "\n", encoding="utf-8")
+    (run_dir / panel.RUN_LOG).write_text("log", encoding="utf-8")
+    folder, lines = panel.last_run(cruise, "lag_diagnosis")
+    assert folder == run_dir and any("B" in ln and "2 -> 3" in ln for ln in lines)
+    # the saved log and result are not mistaken for outputs in a later comparison
+    assert {c.file for c in panel.compare_outputs(cruise, before, [t])} == {"_audit/suna/T1__x.csv"}

@@ -98,6 +98,25 @@ def record(cruise_dir: Path, step_id: str, inputs: Iterable[Path], how: str = RU
     return entry
 
 
+def forget(cruise_dir: Path, step_id: str) -> bool:
+    """Drop one step's entry, so its status goes back to file times. True if there was one."""
+    data = read(cruise_dir)
+    if step_id not in data:
+        return False
+    del data[step_id]
+    f = cruise_dir / RECORD
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    os.replace(tmp, f)
+    return True
+
+
+def wrote_outputs(outputs: Iterable[Path], since: float) -> bool:
+    """True if any output file was written at or after `since` (a run's start, as time.time()). A run that wrote
+    nothing (a dry run, or a step that skipped itself) is not a run of the step and must not be recorded as one."""
+    return any(p.is_file() and p.stat().st_mtime >= since - 2 for p in outputs)
+
+
 @dataclass
 class Comparison:
     entry: dict

@@ -7,6 +7,7 @@
     python tools/suncat_status.py P45_08 --hold grid --reason "positions and bottles not in yet"
     python tools/suncat_status.py P45_08 --release grid
     python tools/suncat_status.py P45_08 --mark-current suna_qc --reason "sandbox reprocess 12 Dec reproduced L1/SUNA"
+    python tools/suncat_status.py P45_06 --forget stations      # drop a record that should not be there
 
 The table reads only. --hold and --release write metadata/held_steps.csv; --mark-current records the step's inputs
 as they are now in _audit/run_record.json, with your reason, which is shown with its status from then on. Use it
@@ -71,6 +72,7 @@ def main(argv=None) -> int:
     ap.add_argument("--hold", metavar="STEP", help="hold a step (needs --reason)")
     ap.add_argument("--release", metavar="STEP", help="release a held step")
     ap.add_argument("--mark-current", metavar="STEP", help="record a step's inputs as current (needs --reason)")
+    ap.add_argument("--forget", metavar="STEP", help="drop a step's run record (back to file times)")
     ap.add_argument("--reason", default="")
     a = ap.parse_args(argv)
     if a.list or not a.cruise:
@@ -82,7 +84,7 @@ def main(argv=None) -> int:
         print(f"no cruise folder {cdir}; known cruises: {', '.join(known)}")
         return 2
     ids = {s.id: s for s in catalog.STEPS}
-    for sid in (a.hold, a.release, a.mark_current):
+    for sid in (a.hold, a.release, a.mark_current, a.forget):
         if sid and sid not in ids:
             print(f"unknown step {sid!r}; steps: {', '.join(ids)}")
             return 2
@@ -96,6 +98,9 @@ def main(argv=None) -> int:
     if a.release:
         run_record.set_held(cdir, a.release, None)
         say(f"released {a.release}\n")
+    if a.forget:
+        gone = run_record.forget(cdir, a.forget)
+        say(f"forgot the run record of {a.forget}\n" if gone else f"{a.forget} had no run record\n")
     if a.mark_current:
         s = ids[a.mark_current]
         before = {st.step.id: st for st in catalog.evaluate(a.cruise, cdir, pp.product_dir, [s])}[s.id]
@@ -139,7 +144,7 @@ def main(argv=None) -> int:
             print("  Only file times say so. If you know the outputs still match (a sandbox reprocess reproduced\n"
                   f"  them), record that instead: --mark-current {nxt.step.id} --reason \"...\"")
         if not nxt.step.rerun_safe:
-            print("  Needs SBE Data Processing; run it from a terminal, dry run first.")
+            print(f"  {nxt.step.manual}")
     else:
         print("\nNothing ready to run: every step is done, held, waiting for an input, or not applicable yet.")
     if any(st.basis == catalog.FILE_TIMES for st in sts):
