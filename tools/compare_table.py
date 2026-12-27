@@ -79,7 +79,8 @@ def report(before: Path, after: Path, key=None, cols=None, limit: int = 200) -> 
         out.append(f"  {'row':<{w}}  {'column':<{wc}}  before -> after (change)")
         for r, c, x, y in cells[:limit]:
             try:
-                d = f"  ({float(y) - float(x):+.4g})"
+                diff = float(y) - float(x)
+                d = "" if np.isnan(diff) else f"  ({diff:+.4g})"      # empty before or after: no change to show
             except (TypeError, ValueError):
                 d = ""
             out.append(f"  {str(r):<{w}}  {c:<{wc}}  {_fmt(x)} -> {_fmt(y)}{d}")

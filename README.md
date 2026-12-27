@@ -78,10 +78,15 @@ with the project's environment, after checking what it needs. Once per computer:
 ```powershell
 .venv\Scripts\python.exe -m pip install -e ".[lab]"     # JupyterLab, widgets, nbstripout
 .venv\Scripts\python.exe -m nbstripout --install        # strip notebook outputs before git sees them
+.venv\Scripts\python.exe tools\data_guard.py --install-hook   # refuse commits that carry data or secrets
 ```
 
-The second line matters: a saved notebook keeps its outputs, which can hold cruise data, and this repository is
-public. `.gitattributes` already names the filter; each computer must register it.
+The last two lines matter: a saved notebook keeps its outputs, which can hold cruise data, and this repository is
+public. `.gitattributes` already names the filter; each computer must register it. The data guard
+(`tools/data_guard.py`) then checks every commit before it is made: data and instrument files outside a short list of
+allowed paths, anything else in a real cruise folder, notebooks with outputs, files over 2 MB, and token-shaped
+text. GitHub runs the same check on every push (`.github/workflows/data-guard.yml`), but by then the files are
+already on GitHub in that branch, so the hook on each computer is the real protection.
 
 **Control panel.** `processing_scripts/notebook/SUNCAT_control_panel.ipynb` (opened by `Start-SUNCAT.ps1`) is
 one page with three views over the same steps and status rules as `tools/suncat_status.py`:

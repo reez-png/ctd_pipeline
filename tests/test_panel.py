@@ -214,3 +214,12 @@ def test_the_result_is_saved_with_the_run_and_read_back(cruise):
     assert folder == run_dir and any("B" in ln and "2 -> 3" in ln for ln in lines)
     # the saved log and result are not mistaken for outputs in a later comparison
     assert {c.file for c in panel.compare_outputs(cruise, before, [t])} == {"_audit/suna/T1__x.csv"}
+
+
+def test_compare_table_shows_no_change_for_a_cell_that_was_empty(tmp_path):
+    sys.path.insert(0, str(REPO / "tools"))
+    import compare_table
+    a = _write(tmp_path / "a.csv", "cast,tau_s\nC04,\n")
+    b = _write(tmp_path / "b.csv", "cast,tau_s\nC04,7.77595\n")
+    text = compare_table.report(a, b)
+    assert "C04" in text and "-> 7.77595" in text and "nan" not in text
