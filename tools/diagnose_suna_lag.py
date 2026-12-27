@@ -98,6 +98,7 @@ def _slope(x, y):
 
 
 # ------------------------------------------------------------------ 1. clock
+SURFACE_DBAR = 1.0       # cast conditions use leg frames deeper than this (see cast_conditions)
 MIN_ENTRY_CASTS = 3      # an event-based delay needs at least this many casts (P45_06, Nov 2026: one cast gave -201 s)
 
 
@@ -154,11 +155,19 @@ def cast_speeds(samples: dict) -> pd.DataFrame:
 
 def cast_conditions(cruise: str) -> pd.DataFrame:
     """Per cast, from the nitrate frame files: temperature range on the legs (5th to 95th percentile, degC, so one
-    bad frame does not set it), coldest temperature, and how long the legs took (s)."""
+    bad frame does not set it), coldest temperature, and how long the legs took (s).
+
+    Only leg frames deeper than SURFACE_DBAR count. step03 labels every frame after the bottom "up", to the end of
+    the cast's 1 s record, so the up leg includes time at the surface before recovery. On P45_06 after the 11 Dec
+    2026 rebuild that tail (last frame deeper than 1 dbar to the end of the leg) was 24 to 141 s, at least as long
+    as each cast's increase in this duration (12 to 104 s), so the duration measured surface time, not profiling.
+    """
     rows = []
     for f in sorted(pp.product_dir(cruise, "nitrate_qc").glob("*_nitrate_QC.csv")):
         d = pd.read_csv(f, encoding="utf-8-sig")
         leg = d["leg"].astype(str).str.lower().isin(["down", "up"]) if "leg" in d else pd.Series(True, index=d.index)
+        if "pressure_db" in d:
+            leg &= pd.to_numeric(d["pressure_db"], errors="coerce") > SURFACE_DBAR
         tc = pd.to_numeric(d.get("temp_c"), errors="coerce")[leg].dropna()
         tt = CME.parse_utc(d["utc_time"], "frame utc_time")[leg].dropna()
         rows.append(dict(cast=f.name.replace("_nitrate_QC.csv", ""),

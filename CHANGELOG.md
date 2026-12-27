@@ -35,6 +35,8 @@ from November 2026 versions are calendar versions, `YYYY.M.D` (README, section 9
   Tests: tests/test_reprocess_tools.py.
 
 ### Changed
+- `tools/diagnose_suna_lag.py`: the cast conditions (duration, temperature range, coldest temperature) use leg frames deeper than 1 dbar. step03 labels everything after the bottom "up", so after the 11 Dec 2026 rebuild the up leg ended with 24 to 141 s at the surface on P45_06 and the duration measured that. The tau fits were not affected.
+- SciPy is a required dependency: the exact t, Wilcoxon and Mann-Whitney tests replace the normal approximations that ran without it (diagnose_suna_lag, compare_match_estimators, step00e).
 - `tools/compare_table.py`: no change is printed for a cell that is empty before or after (was `(+nan)`).
 - Station positions is no longer run from the panel: stations.csv holds hand-filled positions and the tool only prints without --write, so a panel run was a dry run recorded as a run (found 15 Dec 2026 on P45_06). Steps run by a person carry a `manual` note. A run that writes none of its outputs is not recorded (panel and run_notebook). `suncat_status.py --forget STEP`.
 - `suncat.catalog`, from its first real run on P45_07 and P45_08: the merge no longer needs `suna_cast_map.csv` (step02 proposes one by time overlap); positions count only when `lat_deg` (or the cast summary's `latitude_start`) is filled, so P45_08's empty stations.csv no longer makes the sections "ready"; an out-of-date step names the newer input and both dates.
