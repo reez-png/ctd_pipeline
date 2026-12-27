@@ -161,3 +161,21 @@ def test_idle_times_and_first_cast_of_the_day():
     assert np.isnan(I.loc["a", "idle_h"]) and I.loc["a", "first_of_day"]
     assert abs(I.loc["b", "idle_h"] - (1 - 9 / 60)) < 1e-9 and not I.loc["b", "first_of_day"]
     assert abs(I.loc["c", "idle_h"] - (24 - 9 / 60)) < 1e-9 and I.loc["c", "first_of_day"]
+
+
+def test_cast_conditions_leave_out_time_at_the_surface(tmp_path, monkeypatch):
+    """step03 labels every frame after the bottom "up", to the end of the record, so the up leg can end with
+    minutes at the surface (P45_06 after the 11 Dec 2026 rebuild: 24 to 141 s). Duration and temperatures are
+    measured on leg frames deeper than SURFACE_DBAR, so that tail does not count."""
+    monkeypatch.setenv("CTD_PIPELINE_ROOT", str(tmp_path))
+    d = DSL.pp.product_dir(CRUISE, "nitrate_qc")
+    d.mkdir(parents=True)
+    t0 = pd.Timestamp("2026-04-16T16:27:19Z")
+    z = np.r_[np.linspace(2.6, 80, 100), np.linspace(80, 1.5, 100), np.full(120, -0.1)]     # 120 s at the surface
+    temp = np.r_[np.linspace(28, 18, 100), np.linspace(18, 28, 100), np.full(120, 31.0)]   # warm air at the end
+    pd.DataFrame({"utc_time": [(t0 + pd.Timedelta(seconds=i)).isoformat() for i in range(len(z))],
+                  "leg": ["down"] * 100 + ["up"] * 220, "pressure_db": z, "temp_c": temp}
+                 ).to_csv(d / f"{CRUISE}_CTD_01_nitrate_QC.csv", index=False)
+    row = DSL.cast_conditions(CRUISE).iloc[0]
+    assert row["duration"] == pytest.approx(199, abs=1)          # not 319: the surface tail is left out
+    assert row["t_range"] < 10.5 and row["t_min"] > 17.9        # the 31 degC surface frames do not widen the range
