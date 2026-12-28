@@ -179,3 +179,34 @@ def test_cast_conditions_leave_out_time_at_the_surface(tmp_path, monkeypatch):
     row = DSL.cast_conditions(CRUISE).iloc[0]
     assert row["duration"] == pytest.approx(199, abs=1)          # not 319: the surface tail is left out
     assert row["t_range"] < 10.5 and row["t_min"] > 17.9        # the 31 degC surface frames do not widen the range
+
+
+
+def _conditions_file(tmp_path, monkeypatch, **cols):
+    monkeypatch.setenv("CTD_PIPELINE_ROOT", str(tmp_path))
+    d = DSL.pp.product_dir(CRUISE, "nitrate_qc")
+    d.mkdir(parents=True, exist_ok=True)
+    n = len(next(iter(cols.values())))
+    t0 = pd.Timestamp("2026-04-16T16:27:19Z")
+    pd.DataFrame({"utc_time": [(t0 + pd.Timedelta(seconds=i)).isoformat() for i in range(n)], **cols}
+                 ).to_csv(d / f"{CRUISE}_CTD_01_nitrate_QC.csv", index=False)
+    return DSL.cast_conditions(CRUISE).iloc[0]
+
+
+def test_cast_conditions_without_a_pressure_column_keep_every_leg_frame(tmp_path, monkeypatch):
+    row = _conditions_file(tmp_path, monkeypatch, leg=["down"] * 50 + ["up"] * 50,
+                           temp_c=np.r_[np.linspace(28, 18, 50), np.linspace(18, 28, 50)])
+    assert row["duration"] == pytest.approx(99, abs=1)
+
+
+def test_cast_conditions_leave_out_frames_without_pressure(tmp_path, monkeypatch):
+    z = np.r_[np.linspace(2, 60, 50), np.linspace(60, 2, 50), np.full(30, np.nan)]
+    row = _conditions_file(tmp_path, monkeypatch, leg=["down"] * 50 + ["up"] * 80, pressure_db=z,
+                           temp_c=np.r_[np.linspace(28, 18, 50), np.linspace(18, 28, 50), np.full(30, 35.0)])
+    assert row["duration"] == pytest.approx(99, abs=1) and row["t_range"] < 10.5
+
+
+def test_a_cast_that_never_goes_below_the_surface_gets_no_conditions(tmp_path, monkeypatch):
+    row = _conditions_file(tmp_path, monkeypatch, leg=["down"] * 20 + ["up"] * 20, pressure_db=np.full(40, 0.6),
+                           temp_c=np.full(40, 29.0))
+    assert np.isnan(row["duration"]) and np.isnan(row["t_range"]) and np.isnan(row["t_min"])
