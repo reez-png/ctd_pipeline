@@ -159,8 +159,13 @@ def cast_conditions(cruise: str) -> pd.DataFrame:
 
     Only leg frames deeper than SURFACE_DBAR count. step03 labels every frame after the bottom "up", to the end of
     the cast's 1 s record, so the up leg includes time at the surface before recovery. On P45_06 after the 11 Dec
-    2026 rebuild that tail (last frame deeper than 1 dbar to the end of the leg) was 24 to 141 s, at least as long
-    as each cast's increase in this duration (12 to 104 s), so the duration measured surface time, not profiling.
+    2026 rebuild that tail (last frame deeper than 1 dbar to the end of the leg) was 24 to 141 s, and on each of the
+    ten casts whose duration had grown (by 12 to 104 s) the tail was at least as long as the growth. Rerun with this
+    filter (28 Dec 2026), every cast's duration fell by its tail to within 0.1 s and no fit column changed, so the
+    duration had been measuring surface time, not profiling.
+
+    Files without a pressure_db column keep every leg frame, as before. Frames with no pressure are left out. A cast
+    with no leg frame deeper than SURFACE_DBAR gets NaN for all three conditions.
     """
     rows = []
     for f in sorted(pp.product_dir(cruise, "nitrate_qc").glob("*_nitrate_QC.csv")):
