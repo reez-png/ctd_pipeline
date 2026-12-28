@@ -1,8 +1,10 @@
 name: data-guard
 
 # Fails when a tracked file is cruise data, a notebook with outputs, larger than 2 MB, or holds something shaped like
-# a token (tools/data_guard.py). This runs after the push, so it keeps such files out of main; the pre-commit hook
-# (python tools/data_guard.py --install-hook) is what stops them before they leave the computer.
+# a token (tools/data_guard.py). It runs after the push, when the files are already on GitHub: it blocks a merge into
+# main only if main's branch protection requires this check, and anything pushed must be treated as published (a
+# token revoked). The pre-commit hook (python tools/data_guard.py --install-hook) stops files before they leave the
+# computer.
 
 on:
   push:

@@ -53,6 +53,8 @@ def test_large_files_and_secrets_are_refused():
 
 
 def test_the_repository_as_it_is_passes():
+    if not (REPO / ".git").exists():
+        pytest.skip("not a git checkout (a source archive)")
     assert dg.run(changed_only=False) == []
 
 
@@ -87,3 +89,48 @@ def test_the_hook_is_written_and_runs_the_staged_check(tmp_repo):
     hook = dg.install_hook()
     text = hook.read_text(encoding="utf-8")
     assert hook.name == "pre-commit" and "data_guard.py --staged" in text and text.startswith("#!/bin/sh")
+
+
+
+def test_allowed_patterns_stay_inside_one_folder():
+    assert rules("cruises/P45_06/metadata/x_TEMPLATE.csv") == set()
+    assert rules("cruises/P45_06/L2/metadata/x_TEMPLATE.csv") == {"data"}       # * no longer crosses folders
+    assert rules("cruises/P45_06/L2/x/metadata/suna_cast_map.csv") == {"data"}
+    assert rules("cruises/P45_06/Instrument_Calibration_Files/old/SNA2503C.cal") == set()   # ** does
+    assert rules("cruises/P45_06/L0/CTD/.gitkeep") == set()
+
+
+def test_more_data_types_and_key_files_are_refused():
+    for path in ("notes/profile.asc", "x/run.log", "a/b.xlsb", "fig/map.tif", "fig/plot.svg", "c.xml", "m.docx"):
+        assert rules(path) == {"data"}, path
+    for path in (".env", "config/.env.local", "keys/server.pem", "id_rsa", "tools/.pypirc"):
+        assert "secret" in rules(path), path
+    assert rules("README.md") == set() and rules("requirements.txt") == set()
+
+
+def test_more_key_shapes_are_refused():
+    shapes = ["sk-" + "proj-" + "D" * 30, "AI" + "za" + "E" * 35, "xo" + "xb-" + "1" * 12,
+              "hf" + "_" + "F" * 32, "-----BEGIN " + "PGP PRIVATE KEY BLOCK-----"]
+    for s in shapes:
+        assert rules("notes.md", s.encode()) == {"secret"}, s[:6]
+
+
+def test_pasted_images_in_notebooks_are_refused():
+    nb = {"cells": [{"cell_type": "markdown", "source": "![x](attachment:a.png)",
+                     "attachments": {"a.png": {"image/png": "iVBOR"}}}], "metadata": {}}
+    (rule, detail), = dg.check("a.ipynb", json.dumps(nb).encode())
+    assert rule == "notebook" and "attachments" in detail
+
+
+def test_an_existing_hook_is_not_overwritten(tmp_repo):
+    hooks = tmp_repo / ".git" / "hooks"
+    hooks.mkdir(parents=True, exist_ok=True)
+    (hooks / "pre-commit").write_text("#!/bin/sh\necho someone else's hook\n", encoding="utf-8")
+    with pytest.raises(dg.HookExists):
+        dg.install_hook()
+    assert "someone else" in (hooks / "pre-commit").read_text(encoding="utf-8")
+    assert dg.main(["--install-hook"]) == 1
+    dg.install_hook(force=True)
+    assert dg.HOOK_MARK in (hooks / "pre-commit").read_text(encoding="utf-8")
+    assert len(list(hooks.glob("pre-commit.bak-*"))) == 1
+    dg.install_hook()                                       # our own hook is simply rewritten
