@@ -85,8 +85,12 @@ The last two lines matter: a saved notebook keeps its outputs, which can hold cr
 public. `.gitattributes` already names the filter; each computer must register it. The data guard
 (`tools/data_guard.py`) then checks every commit before it is made: data and instrument files outside a short list of
 allowed paths, anything else in a real cruise folder, notebooks with outputs, files over 2 MB, and token-shaped
-text. GitHub runs the same check on every push (`.github/workflows/data-guard.yml`), but by then the files are
-already on GitHub in that branch, so the hook on each computer is the real protection.
+text. GitHub runs the same check on every push (`.github/workflows/data-guard.yml`). By then the files are already
+on GitHub, and the check blocks a merge only if main's branch protection requires it, so the hook on each computer
+is the real protection. Anything pushed, even to a branch deleted afterwards, counts as published (its commits stay
+reachable through pull request refs); a pushed token must be revoked where it was issued. The guard is best effort:
+it knows a list of file types and key shapes, and a table saved as `.txt` or `.json` outside the cruise folders
+passes.
 
 **Control panel.** `processing_scripts/notebook/SUNCAT_control_panel.ipynb` (opened by `Start-SUNCAT.ps1`) is
 one page with three views over the same steps and status rules as `tools/suncat_status.py`:

@@ -15,14 +15,19 @@ is judged after nbstripout has cleaned it. Exits 1 and lists each problem, with 
   secret     holds something shaped like an API key, token or private key
 
 Where it protects: the hook stops a commit on this computer, before anything is pushed. The GitHub check runs after
-a push, when the files are already on GitHub in that branch; it keeps them out of main, but a pushed file must still
-be removed from the branch and, if it was data, the branch deleted. So install the hook on every computer.
-To allow a new kind of file, add its path to ALLOWED here, in a pull request where the reason is written down.
+a push, when the files are already on GitHub; it reports, and it blocks a merge into main only if main's branch
+protection requires it (GitHub: Settings, Branches). Anything pushed, even to a branch deleted afterwards, must be
+treated as published: its commits stay reachable on GitHub through pull request refs, and in forks and caches. A
+pushed token must be revoked where it was issued; removing it from the repository is not enough. So install the hook
+on every computer.
+
+It is a best-effort check, not a complete one: it knows the file types and key shapes listed below, and a data table
+saved under an ordinary text name (.txt, .json) outside the cruise folders passes. To allow a new kind of file, add
+its path to ALLOWED here, in a pull request where the reason is written down.
 """
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import json
 import re
 import subprocess
@@ -32,28 +37,47 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 MAX_BYTES = 2 * 1024 * 1024
 
-DATA_EXT = {".csv", ".tsv", ".xlsx", ".xls", ".xlsm", ".nc", ".mat", ".dat", ".hex", ".cnv", ".btl", ".ros",
-            ".bl", ".hdr", ".afm", ".bin", ".sed", ".zip", ".gz", ".tar", ".tgz", ".7z", ".png", ".jpg", ".jpeg",
-            ".pdf", ".h5", ".hdf5", ".parquet", ".feather", ".pkl", ".pickle", ".npy", ".npz", ".db", ".sqlite"}
+DATA_EXT = {
+    # tables and instrument files
+    ".csv", ".tsv", ".asc", ".dat", ".log", ".xlsx", ".xls", ".xlsm", ".xlsb", ".ods", ".nc", ".mat", ".hex",
+    ".cnv", ".btl", ".ros", ".bl", ".hdr", ".afm", ".bin", ".sed", ".raw", ".rsk", ".odv", ".sav", ".dta", ".xml",
+    ".nmea", ".gpx", ".kml", ".kmz", ".shp", ".dbf",
+    # stores and archives
+    ".h5", ".hdf5", ".parquet", ".feather", ".pkl", ".pickle", ".npy", ".npz", ".db", ".sqlite",
+    ".zip", ".gz", ".tar", ".tgz", ".7z",
+    # figures, documents, media (can show data)
+    ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic", ".svg", ".pdf",
+    ".doc", ".docx", ".ppt", ".pptx", ".odt", ".rtf", ".msg", ".eml", ".mp4", ".mov", ".avi", ".wav",
+}
 
-# Paths allowed despite the rules above (fnmatch patterns on the repo-relative path, / separators).
+# File names that hold keys whatever is inside them.
+SECRET_FILES = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*", "id_ecdsa*",
+                ".netrc", ".npmrc", ".pypirc")
+
+# Paths allowed despite the data and cruise rules. Patterns on the repo-relative path with / separators:
+# "*" matches within one folder name, "**" across folders.
 ALLOWED = (
-    "cruises/_EXAMPLE/*",                              # synthetic example cruise, no real data
-    "cruises/_TEMPLATE/*",                             # empty templates
+    "cruises/_EXAMPLE/**",                             # synthetic example cruise, no real data
+    "cruises/_TEMPLATE/**",                            # empty templates
     "cruises/*/metadata/*_TEMPLATE.csv",
     "cruises/*/metadata/*/*_TEMPLATE.csv",
     "cruises/*/metadata/suna_cast_map.csv",            # SUNA file names to cast ids, no measurements
-    "cruises/*/Instrument_Calibration_Files/*",        # manufacturer calibration and configuration files
-    "cruises/*/.gitkeep", "cruises/*/*/.gitkeep",
-    "tests/fixtures/*",                                # small synthetic test inputs
+    "cruises/*/Instrument_Calibration_Files/**",       # manufacturer calibration and configuration files
+    "cruises/**/.gitkeep",
+    "tests/fixtures/**",                               # small synthetic test inputs
+    "docs/CTD_pipeline_v2_decisions_memo.docx",        # public since before the guard (Dec 2026); no other .docx
 )
 
 SECRETS = (
     ("Anthropic API key or token", re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}")),
+    ("OpenAI-style API key", re.compile(r"\bsk-(?!ant-)(?:proj-)?[A-Za-z0-9_\-]{20,}")),
     ("GitHub token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}")),
     ("GitHub fine-grained token", re.compile(r"github_pat_[A-Za-z0-9_]{30,}")),
+    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}")),
+    ("Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}")),
+    ("Hugging Face token", re.compile(r"\bhf_[A-Za-z0-9]{30,}")),
     ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
-    ("private key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
+    ("private key", re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----")),
 )
 
 
@@ -61,8 +85,29 @@ def _git(*args: str, input: bytes | None = None) -> bytes:
     return subprocess.run(["git", "-C", str(REPO), *args], input=input, capture_output=True, check=True).stdout
 
 
+def _glob(pat: str) -> re.Pattern:
+    """A path pattern as a regex: "*" and "?" stay inside one folder name, "**" crosses folders."""
+    out, i = "", 0
+    while i < len(pat):
+        if pat.startswith("**/", i):
+            out += "(?:.*/)?"; i += 3
+        elif pat.startswith("**", i):
+            out += ".*"; i += 2
+        elif pat[i] == "*":
+            out += "[^/]*"; i += 1
+        elif pat[i] == "?":
+            out += "[^/]"; i += 1
+        else:
+            out += re.escape(pat[i]); i += 1
+    return re.compile(out + r"\Z")
+
+
+_ALLOWED = [_glob(p) for p in ALLOWED]
+_SECRET_FILES = [_glob(p) for p in SECRET_FILES]
+
+
 def allowed(path: str) -> bool:
-    return any(fnmatch.fnmatchcase(path, pat) for pat in ALLOWED)
+    return any(r.match(path) for r in _ALLOWED)
 
 
 def real_cruise(path: str) -> bool:
@@ -77,6 +122,8 @@ def notebook_problem(blob: bytes) -> str:
         return "not readable as a notebook"
     bad = []
     for c in nb.get("cells", []):
+        if c.get("attachments"):
+            bad.append("embedded attachments (pasted images)")
         if c.get("cell_type") == "code":
             if c.get("outputs"):
                 bad.append("outputs")
@@ -102,6 +149,8 @@ def check(path: str, blob: bytes) -> list[tuple[str, str]]:
             out.append(("notebook", f"has {p} (is nbstripout installed? python -m nbstripout --install)"))
     if len(blob) > MAX_BYTES:
         out.append(("size", f"{len(blob) / 1e6:.1f} MB, over {MAX_BYTES / 1e6:.0f} MB"))
+    if any(r.match(Path(path).name) for r in _SECRET_FILES):
+        out.append(("secret", "a file of this name holds keys or credentials"))
     if b"\0" not in blob[:8000]:
         text = blob.decode("utf-8", errors="ignore")
         for name, pat in SECRETS:
@@ -119,7 +168,8 @@ def index_files(changed_only: bool) -> list[str]:
 
 
 def read_index(paths: list[str]) -> dict[str, bytes]:
-    """The staged content of each path, through git cat-file --batch (filters such as nbstripout already applied)."""
+    """The staged content of each path, through git cat-file --batch (filters such as nbstripout already applied).
+    A path git cannot give (a submodule, a deleted file) is left out; run() reports it."""
     if not paths:
         return {}
     req = "".join(f":{p}\n" for p in paths).encode("utf-8")
@@ -140,16 +190,37 @@ def read_index(paths: list[str]) -> dict[str, bytes]:
 def run(changed_only: bool) -> list[tuple[str, str, str]]:
     files = index_files(changed_only)
     blobs = read_index(files)
-    return [(p, rule, detail) for p in files if p in blobs for rule, detail in check(p, blobs[p])]
+    problems = [(p, rule, detail) for p in files if p in blobs for rule, detail in check(p, blobs[p])]
+    unread = [p for p in files if p not in blobs]
+    if unread:
+        print(f"data guard: {len(unread)} path(s) not read (submodule or deleted?): " + ", ".join(unread[:10]),
+              file=sys.stderr)
+    return problems
 
 
-def install_hook() -> Path:
+HOOK_MARK = "# installed by tools/data_guard.py --install-hook"
+
+
+class HookExists(RuntimeError):
+    pass
+
+
+def install_hook(force: bool = False) -> Path:
+    """Write the pre-commit hook. A hook this tool did not write is kept: refused, or with force moved aside to
+    pre-commit.bak-<time>. The hook names this Python by its full path, so after moving or rebuilding .venv run
+    --install-hook again (until then every commit stops, which is the safe way to fail)."""
     hooks = Path(_git("rev-parse", "--git-path", "hooks").decode().strip())
     hooks = hooks if hooks.is_absolute() else REPO / hooks
     hooks.mkdir(parents=True, exist_ok=True)
     hook = hooks / "pre-commit"
+    if hook.exists() and HOOK_MARK not in hook.read_text(encoding="utf-8", errors="replace"):
+        if not force:
+            raise HookExists(f"{hook} exists and was not written by this tool; nothing changed. "
+                             "Merge it by hand, or rerun with --force to move it to pre-commit.bak-<time>.")
+        from datetime import datetime
+        hook.rename(hook.with_name(f"pre-commit.bak-{datetime.now():%Y%m%d_%H%M%S}"))
     py = Path(sys.executable).as_posix()
-    hook.write_text("#!/bin/sh\n# installed by tools/data_guard.py --install-hook\n"
+    hook.write_text(f"#!/bin/sh\n{HOOK_MARK}\n"
                     f'exec "{py}" tools/data_guard.py --staged\n', encoding="utf-8", newline="\n")
     hook.chmod(0o755)
     return hook
@@ -161,9 +232,14 @@ def main(argv=None) -> int:
     g.add_argument("--staged", action="store_true", help="files the next commit adds or changes")
     g.add_argument("--all", action="store_true", help="every tracked file")
     g.add_argument("--install-hook", action="store_true", help="run --staged before every commit here")
+    ap.add_argument("--force", action="store_true", help="with --install-hook: move a hook not written here aside")
     a = ap.parse_args(argv)
     if a.install_hook:
-        print(f"pre-commit hook written: {install_hook()}")
+        try:
+            print(f"pre-commit hook written: {install_hook(force=a.force)}")
+        except HookExists as exc:
+            print(f"data guard: {exc}")
+            return 1
         return 0
     problems = run(changed_only=a.staged)
     scope = "staged files" if a.staged else "tracked files"
