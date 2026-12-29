@@ -210,3 +210,18 @@ def test_a_cast_that_never_goes_below_the_surface_gets_no_conditions(tmp_path, m
     row = _conditions_file(tmp_path, monkeypatch, leg=["down"] * 20 + ["up"] * 20, pressure_db=np.full(40, 0.6),
                            temp_c=np.full(40, 29.0))
     assert np.isnan(row["duration"]) and np.isnan(row["t_range"]) and np.isnan(row["t_min"])
+
+
+
+def test_a_frame_at_exactly_the_threshold_is_left_out(tmp_path, monkeypatch):
+    z = np.r_[np.full(10, DSL.SURFACE_DBAR), np.linspace(2, 60, 40), np.linspace(60, 2, 40)]
+    row = _conditions_file(tmp_path, monkeypatch, leg=["down"] * 50 + ["up"] * 40, pressure_db=z,
+                           temp_c=np.r_[np.full(10, 33.0), np.linspace(28, 18, 40), np.linspace(18, 28, 40)])
+    assert row["duration"] == pytest.approx(79, abs=1) and row["t_range"] < 10.5
+
+
+def test_cast_conditions_without_a_leg_column_count_every_frame_by_depth(tmp_path, monkeypatch):
+    z = np.r_[np.linspace(2, 60, 50), np.linspace(60, 2, 50), np.full(20, 0.0)]
+    row = _conditions_file(tmp_path, monkeypatch, pressure_db=z,
+                           temp_c=np.r_[np.linspace(28, 18, 50), np.linspace(18, 28, 50), np.full(20, 31.0)])
+    assert row["duration"] == pytest.approx(99, abs=1)

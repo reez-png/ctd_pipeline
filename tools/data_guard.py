@@ -17,7 +17,7 @@ is judged after nbstripout has cleaned it. Exits 1 and lists each problem, with 
 Where it protects: the hook stops a commit on this computer, before anything is pushed. The GitHub check runs after
 a push, when the files are already on GitHub; it reports, and it blocks a merge into main only if main's branch
 protection requires it (GitHub: Settings, Branches). Anything pushed, even to a branch deleted afterwards, must be
-treated as published: its commits stay reachable on GitHub through pull request refs, and in forks and caches. A
+treated as published: anyone may have cloned or fetched it, and a pull request keeps its commits on GitHub. A
 pushed token must be revoked where it was issued; removing it from the repository is not enough. So install the hook
 on every computer.
 
@@ -51,8 +51,11 @@ DATA_EXT = {
 }
 
 # File names that hold keys whatever is inside them.
-SECRET_FILES = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*", "id_ecdsa*",
+SECRET_FILES = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
                 ".netrc", ".npmrc", ".pypirc")
+
+# Harmless names the key-file rule would catch: templates with no values, and public halves of key pairs.
+NOT_SECRET_FILES = (".env.example", ".env.template", ".env.sample")
 
 # Paths allowed despite the data and cruise rules. Patterns on the repo-relative path with / separators:
 # "*" matches within one folder name, "**" across folders.
@@ -63,9 +66,11 @@ ALLOWED = (
     "cruises/*/metadata/*/*_TEMPLATE.csv",
     "cruises/*/metadata/suna_cast_map.csv",            # SUNA file names to cast ids, no measurements
     "cruises/*/Instrument_Calibration_Files/**",       # manufacturer calibration and configuration files
-    "cruises/**/.gitkeep",
+    "cruises/**/.gitkeep",                             # empty placeholders, at any depth
     "tests/fixtures/**",                               # small synthetic test inputs
-    "docs/CTD_pipeline_v2_decisions_memo.docx",        # public since before the guard (Dec 2026); no other .docx
+    # Public since Oct 2026, before this guard existed; checked 28 Dec 2026: no cruise values, comments or images.
+    # A .docx is a zip, so its text is not scanned for keys either. No other .docx is allowed.
+    "docs/CTD_pipeline_v2_decisions_memo.docx",
 )
 
 SECRETS = (
@@ -149,7 +154,8 @@ def check(path: str, blob: bytes) -> list[tuple[str, str]]:
             out.append(("notebook", f"has {p} (is nbstripout installed? python -m nbstripout --install)"))
     if len(blob) > MAX_BYTES:
         out.append(("size", f"{len(blob) / 1e6:.1f} MB, over {MAX_BYTES / 1e6:.0f} MB"))
-    if any(r.match(Path(path).name) for r in _SECRET_FILES):
+    name = Path(path).name
+    if any(r.match(name) for r in _SECRET_FILES) and name not in NOT_SECRET_FILES:
         out.append(("secret", "a file of this name holds keys or credentials"))
     if b"\0" not in blob[:8000]:
         text = blob.decode("utf-8", errors="ignore")
@@ -169,7 +175,7 @@ def index_files(changed_only: bool) -> list[str]:
 
 def read_index(paths: list[str]) -> dict[str, bytes]:
     """The staged content of each path, through git cat-file --batch (filters such as nbstripout already applied).
-    A path git cannot give (a submodule, a deleted file) is left out; run() reports it."""
+    A path git cannot give (a submodule, a deleted file) is left out; run() counts it as a problem."""
     if not paths:
         return {}
     req = "".join(f":{p}\n" for p in paths).encode("utf-8")
@@ -191,10 +197,10 @@ def run(changed_only: bool) -> list[tuple[str, str, str]]:
     files = index_files(changed_only)
     blobs = read_index(files)
     problems = [(p, rule, detail) for p in files if p in blobs for rule, detail in check(p, blobs[p])]
-    unread = [p for p in files if p not in blobs]
-    if unread:
-        print(f"data guard: {len(unread)} path(s) not read (submodule or deleted?): " + ", ".join(unread[:10]),
-              file=sys.stderr)
+    # A path git cannot give (a submodule, whose content lives in another repository) would pass unscanned, so it
+    # fails the check. This repository has none; adding one is a deliberate change that should change this rule.
+    problems += [(p, "unread", "git could not give its content (a submodule?), so it was not checked")
+                 for p in files if p not in blobs]
     return problems
 
 
@@ -218,7 +224,10 @@ def install_hook(force: bool = False) -> Path:
             raise HookExists(f"{hook} exists and was not written by this tool; nothing changed. "
                              "Merge it by hand, or rerun with --force to move it to pre-commit.bak-<time>.")
         from datetime import datetime
-        hook.rename(hook.with_name(f"pre-commit.bak-{datetime.now():%Y%m%d_%H%M%S}"))
+        bak = hook.with_name(f"pre-commit.bak-{datetime.now():%Y%m%d_%H%M%S_%f}")
+        while bak.exists():                              # Windows' rename refuses an existing target
+            bak = bak.with_name(bak.name + "_")
+        hook.rename(bak)
     py = Path(sys.executable).as_posix()
     hook.write_text(f"#!/bin/sh\n{HOOK_MARK}\n"
                     f'exec "{py}" tools/data_guard.py --staged\n', encoding="utf-8", newline="\n")

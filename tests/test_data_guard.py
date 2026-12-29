@@ -91,7 +91,6 @@ def test_the_hook_is_written_and_runs_the_staged_check(tmp_repo):
     assert hook.name == "pre-commit" and "data_guard.py --staged" in text and text.startswith("#!/bin/sh")
 
 
-
 def test_allowed_patterns_stay_inside_one_folder():
     assert rules("cruises/P45_06/metadata/x_TEMPLATE.csv") == set()
     assert rules("cruises/P45_06/L2/metadata/x_TEMPLATE.csv") == {"data"}       # * no longer crosses folders
@@ -134,3 +133,34 @@ def test_an_existing_hook_is_not_overwritten(tmp_repo):
     assert dg.HOOK_MARK in (hooks / "pre-commit").read_text(encoding="utf-8")
     assert len(list(hooks.glob("pre-commit.bak-*"))) == 1
     dg.install_hook()                                       # our own hook is simply rewritten
+
+
+
+def test_the_memo_is_allowed_by_name_and_no_other_docx():
+    assert rules("docs/CTD_pipeline_v2_decisions_memo.docx") == set()
+    assert rules("docs/another_memo.docx") == {"data"}
+    assert rules("docs/old/CTD_pipeline_v2_decisions_memo.docx") == {"data"}
+
+
+def test_key_file_names_match_private_keys_not_their_harmless_neighbours():
+    for path in (".netrc", "home/.npmrc", "certs/server.key", "id_ed25519", "keys/id_dsa"):
+        assert "secret" in rules(path), path
+    for path in ("id_rsa.pub", "keys/id_ed25519.pub", ".env.example", "config/.env.template"):
+        assert "secret" not in rules(path), path
+
+
+def test_a_path_git_cannot_read_fails_the_check(tmp_repo, monkeypatch):
+    _stage(tmp_repo, "src/ok.py", b"print(1)\n")
+    real = dg.read_index
+    monkeypatch.setattr(dg, "read_index", lambda paths: {k: v for k, v in real(paths).items() if k != "src/ok.py"})
+    assert dg.run(changed_only=True) == [("src/ok.py", "unread",
+                                          "git could not give its content (a submodule?), so it was not checked")]
+
+
+def test_two_forced_installs_keep_both_foreign_hooks(tmp_repo):
+    hooks = tmp_repo / ".git" / "hooks"
+    hooks.mkdir(parents=True, exist_ok=True)
+    for _ in range(2):
+        (hooks / "pre-commit").write_text("#!/bin/sh\necho foreign\n", encoding="utf-8")
+        dg.install_hook(force=True)
+    assert len(list(hooks.glob("pre-commit.bak-*"))) == 2
