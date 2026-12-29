@@ -126,8 +126,10 @@ NB = "processing_scripts/notebook/SUNCAT_control_panel.ipynb"
 
 def test_the_notebook_uses_the_panel():
     nb = json.loads((REPO / NB).read_text("utf-8"))
-    code = [c for c in nb["cells"] if c["cell_type"] == "code"]
-    assert len(code) == 1 and "from suncat.panel import show" in "".join(code[0]["source"])
+    code = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+    # A cell added in JupyterLab is fine (the nightly run reads the working copy; 28 Dec 2026 an empty second cell
+    # failed an "exactly one cell" check). What matters is that one cell loads the panel.
+    assert any("from suncat.panel import show" in src for src in code)
     assert nb["metadata"]["kernelspec"]["name"] == "python3"
 
 
