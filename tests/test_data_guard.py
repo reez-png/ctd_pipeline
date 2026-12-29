@@ -143,9 +143,11 @@ def test_the_memo_is_allowed_by_name_and_no_other_docx():
 
 
 def test_key_file_names_match_private_keys_not_their_harmless_neighbours():
-    for path in (".netrc", "home/.npmrc", "certs/server.key", "id_ed25519", "keys/id_dsa"):
+    for path in (".netrc", "home/.npmrc", "certs/server.key", "id_ed25519", "keys/id_dsa", "id_ecdsa",
+                 "certs/a.p12", "certs/b.pfx", "id_rsa.bak", "old/id_rsa_old", "id_ed25519-backup"):
         assert "secret" in rules(path), path
-    for path in ("id_rsa.pub", "keys/id_ed25519.pub", ".env.example", "config/.env.template"):
+    for path in ("id_rsa.pub", "keys/id_ed25519.pub", "id_ecdsa.pub", ".env.example", "config/.env.template",
+                 ".env.sample"):
         assert "secret" not in rules(path), path
 
 
@@ -153,8 +155,17 @@ def test_a_path_git_cannot_read_fails_the_check(tmp_repo, monkeypatch):
     _stage(tmp_repo, "src/ok.py", b"print(1)\n")
     real = dg.read_index
     monkeypatch.setattr(dg, "read_index", lambda paths: {k: v for k, v in real(paths).items() if k != "src/ok.py"})
-    assert dg.run(changed_only=True) == [("src/ok.py", "unread",
-                                          "git could not give its content (a submodule?), so it was not checked")]
+    assert dg.run(changed_only=True) == [("src/ok.py", "unread", "git could not give its content, so it was not checked")]
+
+
+def test_a_real_submodule_entry_fails_the_check(tmp_repo):
+    _stage(tmp_repo, "src/ok.py", b"print(1)\n")
+    subprocess.run(["git", "-C", str(tmp_repo), "update-index", "--add", "--cacheinfo",
+                    "160000," + "1" * 40 + ",vendor/sub"], check=True)
+    for changed_only in (True, False):
+        found = dg.run(changed_only=changed_only)
+        assert [(p, r) for p, r, _ in found] == [("vendor/sub", "unread")]
+        assert "submodule" in found[0][2]
 
 
 def test_two_forced_installs_keep_both_foreign_hooks(tmp_repo):

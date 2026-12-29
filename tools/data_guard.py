@@ -51,11 +51,12 @@ DATA_EXT = {
 }
 
 # File names that hold keys whatever is inside them.
-SECRET_FILES = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
+SECRET_FILES = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*", "id_ecdsa*", "id_dsa*",
                 ".netrc", ".npmrc", ".pypirc")
 
-# Harmless names the key-file rule would catch: templates with no values, and public halves of key pairs.
-NOT_SECRET_FILES = (".env.example", ".env.template", ".env.sample")
+# Harmless names the key-file rule would catch: public halves of key pairs, and .env templates. A template is let
+# through by name only, so a real value put into one is caught only if it has one of the key shapes in SECRETS.
+NOT_SECRET_FILES = ("*.pub", ".env.example", ".env.template", ".env.sample")
 
 # Paths allowed despite the data and cruise rules. Patterns on the repo-relative path with / separators:
 # "*" matches within one folder name, "**" across folders.
@@ -109,6 +110,7 @@ def _glob(pat: str) -> re.Pattern:
 
 _ALLOWED = [_glob(p) for p in ALLOWED]
 _SECRET_FILES = [_glob(p) for p in SECRET_FILES]
+_NOT_SECRET_FILES = [_glob(p) for p in NOT_SECRET_FILES]
 
 
 def allowed(path: str) -> bool:
@@ -155,7 +157,7 @@ def check(path: str, blob: bytes) -> list[tuple[str, str]]:
     if len(blob) > MAX_BYTES:
         out.append(("size", f"{len(blob) / 1e6:.1f} MB, over {MAX_BYTES / 1e6:.0f} MB"))
     name = Path(path).name
-    if any(r.match(name) for r in _SECRET_FILES) and name not in NOT_SECRET_FILES:
+    if any(r.match(name) for r in _SECRET_FILES) and not any(r.match(name) for r in _NOT_SECRET_FILES):
         out.append(("secret", "a file of this name holds keys or credentials"))
     if b"\0" not in blob[:8000]:
         text = blob.decode("utf-8", errors="ignore")
@@ -175,7 +177,7 @@ def index_files(changed_only: bool) -> list[str]:
 
 def read_index(paths: list[str]) -> dict[str, bytes]:
     """The staged content of each path, through git cat-file --batch (filters such as nbstripout already applied).
-    A path git cannot give (a submodule, a deleted file) is left out; run() counts it as a problem."""
+    A path whose content git cannot give is left out; run() counts it as a problem."""
     if not paths:
         return {}
     req = "".join(f":{p}\n" for p in paths).encode("utf-8")
@@ -196,12 +198,25 @@ def read_index(paths: list[str]) -> dict[str, bytes]:
 def run(changed_only: bool) -> list[tuple[str, str, str]]:
     files = index_files(changed_only)
     blobs = read_index(files)
-    problems = [(p, rule, detail) for p in files if p in blobs for rule, detail in check(p, blobs[p])]
-    # A path git cannot give (a submodule, whose content lives in another repository) would pass unscanned, so it
-    # fails the check. This repository has none; adding one is a deliberate change that should change this rule.
-    problems += [(p, "unread", "git could not give its content (a submodule?), so it was not checked")
-                 for p in files if p not in blobs]
+    # A submodule (git mode 160000) points into another repository, so nothing of it can be checked here; it fails,
+    # found by its mode rather than by what reading it returns. This repository has none; adding one is a deliberate
+    # change that should change this rule. Any other path git cannot give fails as well.
+    links = submodules()
+    problems = [(p, rule, detail) for p in files if p in blobs and p not in links for rule, detail in check(p, blobs[p])]
+    problems += [(p, "unread", "a submodule: its content lives in another repository and was not checked")
+                 for p in files if p in links]
+    problems += [(p, "unread", "git could not give its content, so it was not checked")
+                 for p in files if p not in blobs and p not in links]
     return problems
+
+
+def submodules() -> set[str]:
+    """Paths staged as submodules (mode 160000)."""
+    out = set()
+    for rec in _git("ls-files", "-s", "-z").decode("utf-8").split("\0"):
+        if rec.startswith("160000 "):
+            out.add(rec.split("\t", 1)[1])
+    return out
 
 
 HOOK_MARK = "# installed by tools/data_guard.py --install-hook"
