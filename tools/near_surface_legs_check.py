@@ -2,7 +2,7 @@
 
     python tools/near_surface_legs_check.py P45_06 P45_07 P45_08
 
-Per cast, from the 1 s CTD file (L1/CTD/CTD_1s, Loop Edit's bad scans already left out), the record is split at the
+Per cast, from the 1 s CTD file (L1/CTD/CTD_1s; it keeps the scans Loop Edit marked bad, as the SUNA merge needs every second), the record is split at the
 deepest scan into down and up legs, each binned to 1 dbar (median), and |down - up| of temperature and salinity is
 taken bin by bin in three bands:
     top        0 to 2 dbar                 the wave and bubble zone (the near-surface flag question)

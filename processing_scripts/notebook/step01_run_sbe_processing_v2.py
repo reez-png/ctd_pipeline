@@ -280,7 +280,7 @@ LINEAR_MODULE_SEQUENCE = [
     },
     {
         "name": "03_alignctd",
-        "description": "Align CTD sensor timing (T +0.5 s, C 0 s, O2 +5 s) - reduces salinity/oxygen spiking",
+        "description": "Align CTD sensor timing (T +0.575 s, C 0 s, O2 +5 s) - reduces salinity/oxygen spiking",
         "exe": "AlignCTDW.exe",
         "psa": "02_alignctd.psa",                     # existing PSA filename kept
         "enabled": True,

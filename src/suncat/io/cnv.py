@@ -105,6 +105,27 @@ def read_cnv(path, mask_badflag: bool = False):
     return df
 
 
+# A number in a data row. Fixed-width fields can touch ("12.3456-0.0012"), which split() reads as one field.
+_NUM_RE = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+
+
+def read_cnv_fields(path):
+    """Like read_cnv (every scan, header interval in df.attrs), but each row is read number by number, so fields
+    that touch are split correctly; rows with the wrong number of values are dropped. The bad flag is kept as
+    written (suncat.sbe.emulate.is_bad finds it). Used by tools/ctm_scan.py, ctm_downup.py and ctm_effect.py."""
+    if path is None:
+        return None
+    lines = _read_lines(path)
+    cols, ds, meta = _scan_header(lines)
+    if ds is None:
+        return None
+    rows = [v for v in (_NUM_RE.findall(l) for l in lines[ds:] if l.strip()) if len(v) == len(cols)]
+    df = pd.DataFrame(np.array(rows, float) if rows else np.empty((0, len(cols))), columns=cols)
+    df.attrs.update(meta)
+    df.attrs["source_path"] = str(path)
+    return df
+
+
 def read_cnv_full(path):
     """Parse a .cnv keeping the original header lines and raw data lines, so a sectioned copy can be
     written back out with its header intact. Reproduces step00b read_cnv_full. Returns a CnvFile."""

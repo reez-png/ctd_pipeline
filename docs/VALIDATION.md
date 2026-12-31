@@ -79,6 +79,80 @@ its calibration is stated instead, and supported by step02b and by P45_06 (same 
 | Nitrate bins where down- and up-cast differ by more than 2 uM | 176 of 582 assessed (30%) | 1029 of 2480 (41%) |
 | NPQ risk bins: daylight rule, PAR rule; bins agreeing | 42, 136; 811 of 931 (87%) | 184, 248; 2785 of 2945 (95%) |
 
+### CTD temperature alignment and Cell Thermal Mass (P45_06 to P45_08, Dec 2026)
+
+**What was tested.** The thermal-mass error and a temperature lag both make salinity depend on which way the CTD
+is moving, so in the thermocline down-cast and up-cast salinity at the same temperature should agree once both
+are corrected. `tools/ctm_scan.py` rebuilds Align CTD and Cell Thermal Mass in Python from each cast's Filter
+file (`suncat.sbe.emulate`), computes salinity for each setting, and scores it by the median over casts of the
+thermocline down minus up difference (`suncat.qc.downup`: 1 s bins, legs matched on a 0.05 degC temperature
+grid, thermocline where the down-cast |dT/dp| > 0.1 degC/dbar, Loop Edit's flagged scans left out). Negative
+means too much correction or too little temperature advance.
+
+**The rebuild reproduces Sea-Bird.** Against SBE Data Processing 7.26.7's own files for all 52 casts: aligned
+temperature to the printed digit (0.5 s exactly; 0.575 s to 5e-5 degC, so Sea-Bird interpolates a fractional
+advance), corrected conductivity to 5e-7 S/m at 0.03 / 7, 0.04 / 8 and 0.015 / 9, and PSS-78 salinity to the
+printed 5e-5 PSU below 3 dbar. The exception is the last two or three scans of each record, out of the water
+after the cast, where Align has no temperature to give.
+
+**Result** (thermocline down minus up salinity, PSU, median over the 52 casts; |dS| is the median of each
+cast's mean absolute difference):
+
+| Setting | \|dS\| | Signed |
+|---|---|---|
+| Temperature +0.5 s, no thermal-mass correction | 0.0089 | +0.0034 |
+| +0.5 s, alpha 0.03, 1/beta 7 (products until Dec 2026) | 0.0350 | -0.0334 |
+| +0.5 s, alpha 0.04, 1/beta 8 (the manual's typical value for a 19plus V2) | 0.0534 | -0.0508 |
+| **+0.575 s, alpha 0.015, 1/beta 9 (adopted)** | **0.0054** | **+0.0005** |
+
+The adopted setting has a smaller |dS| than the old products' in 50 of 52 casts (Wilcoxon signed rank
+p = 7e-9). Resampling the casts 1000 times, the best setting fell between 0.55 and 0.60 s (median 0.575),
+alpha 0.010 to 0.020 (median 0.015) and 1/beta 6 to 12 s (median 9), with alpha x (1/beta) 0.12 to 0.165 s
+(median 0.135; 0.21 s for 0.03 / 7, 0.32 s for 0.04 / 8). Settings within 0.001 PSU of the best span 0.55 to
+0.60 s and alpha 0.010 to 0.035 with 1/beta adjusting: the data fix the product, not alpha and 1/beta apart.
+Each cruise on its own picks the same region. At the old 0.5 s advance the best correction is almost none
+(alpha 0 to 0.005); the thermocline mismatch came mostly from temperature lagging conductivity by about 0.075 s
+more than the 0.5 s advance allowed, which the old corrections then made worse.
+
+**Sea-Bird's own processing at the adopted setting** (a sandbox reprocess, `tools/ctm_downup.py` on the 1 s
+files, which keep Loop Edit's flagged scans):
+
+| | Old products: signed, \|dS\| | Adopted: signed, \|dS\| | Casts with smaller \|dS\| | Wilcoxon p |
+|---|---|---|---|---|
+| P45_06 | -0.0390, 0.0395 | +0.0005, 0.0063 | 10 of 11 | 0.002 |
+| P45_07 | -0.0335, 0.0338 | +0.0009, 0.0053 | 30 of 31 | 7e-8 |
+| P45_08 | -0.0271, 0.0291 | +0.0003, 0.0044 | 9 of 10 | 0.06 |
+
+Three casts stood out in the earlier comparisons: P45_06 cast 04, P45_07 cast 31 and P45_08 cast 09, whose legs
+differed by +0.09 to +1.4 PSU under both old settings, far more than any alignment or thermal-mass effect. Either
+the two legs sampled different water there or one leg has a fault; that is a separate question, and their CTD
+values at the bottle stops (taken on the up-cast) deserve a look. Medians keep them from moving the result.
+
+**How far the products move** (`tools/ctm_effect.py`, 1 dbar down-casts, adopted minus old):
+
+| | Salinity: median \|d\|, 95th, max | Mean signed | Strong-gradient median \|d\| | Temperature max \|d\| | Sigma-theta max \|d\| |
+|---|---|---|---|---|---|
+| P45_06 | 0.0037, 0.028, 0.048 | +0.0081 | 0.017 | 0.039 degC | 0.048 |
+| P45_07 | 0.0029, 0.017, 0.061 | +0.0049 | 0.014 | 0.057 degC | 0.063 |
+| P45_08 | 0.0054, 0.022, 0.053 | +0.0073 | 0.012 | 0.048 degC | 0.054 |
+
+Salinity rises in 99 to 100% of bins, most where the temperature gradient is strongest (rank correlation of
+|dS| with |dT/dp| 0.91 to 0.96), at 20 to 50 dbar (0 to 20 dbar on P45_07). Temperature moves because the extra
+0.075 s of advance shifts it in depth by a few centimetres (6 cm at 0.8 m/s); in a 0.5 degC/m thermocline that is
+about 0.03 to 0.04 degC.
+
+**Limits.**
+- The values were tuned and scored on the same casts; three cruises choosing the same region on their own
+  makes that less of a worry, but P45_09 (April 2027) is the first test on data they were not tuned on.
+- The test fixes temperature's timing relative to conductivity, not either one's relative to pressure. Putting
+  the extra 0.075 s on temperature assumes the thermistor is the slower sensor; holding conductivity back
+  instead would give the same salinity agreement and leave temperature as it was.
+- It assumes the up-cast is as good a reference as the down-cast. The leftover at the adopted setting
+  (+0.0005 PSU signed) says there is no large difference between them in the thermocline.
+- An earlier comparison in Dec 2026 tried 0.04 / 8 with the 0.5 s advance (as the manual's typical value) before
+  this test: it lowered thermocline salinity by up to 0.02 PSU and widened the down/up gap in 49 of 52 casts, so it
+  was not adopted.
+
 ## 3. Processing reproducibility (tests, run in CI)
 
 - The pytest suite (245 passed and 1 skipped on a machine with the cruise data, Nov 2026) covers the `.cnv` reader,

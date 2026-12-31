@@ -52,8 +52,8 @@ The SBE 55 ECO water sampler that fires the Niskins is not in the `.xmlcon`; on 
 |-------|-----|------------|
 | DatCnv | `01_datcnv.psa` | Output vars (as named in the `.cnv`): `timeS`, `prdM` (strain-gauge pressure), `tv290C` (ITS-90), `c0S/m`, `flECO-AFL` and `flECO-AFL1` (ECO channels 1 and 3, see below), `CStarAt0`, `par/sat/log`, `sbeox0V`, `sbeox0Mm/L`. The ECO's channel 2 (700 nm backscatter, `TurbidityMeter` in the `.xmlcon`) is not selected, so it is in the `.hex` but in no `.cnv`. **O2: Tau correction OFF, hysteresis ON, window 2 s.** Descent-rate window 2 s. Nominal lat/lon 5 / 0. Full cast (down+up), no binning. |
 | Filter | `05_filter.psa` | Low-pass A = **1.0 s** on **pressure**; Low-pass B = **0.5 s** on **temperature** and **conductivity**. All other channels: no filter. |
-| Align CTD | `02_alignctd.psa` | Temperature **+0.5 s**; conductivity **0 s**; SBE 43 oxygen **+5 s**. (19plus V2 row.) |
-| Cell Thermal Mass | `04_celltm.psa` | alpha (thermal anomaly amplitude) **0.03**; 1/beta (time constant) **7.0**. *(OPEN, see below.)* |
+| Align CTD | `02_alignctd.psa` | Temperature **+0.575 s**; conductivity **0 s**; SBE 43 oxygen **+5 s**. Temperature was +0.5 s (Sea-Bird's typical value for the 19plus V2) until Dec 2026; see the decision below. Sea-Bird interpolates a fractional advance between scans. |
+| Cell Thermal Mass | `04_celltm.psa` | alpha (thermal anomaly amplitude) **0.015**; 1/beta (time constant) **9.0** s. Was 0.03 / 7.0 (Sea-Bird defaults) until Dec 2026; see the decision below. |
 | Section | *(none: Python)* | Motion-based descent onset; remove leading surface soak + equilibration dip, keep downcast + upcast. Onset threshold 0.10 db over ~1 s; surface-skip 8 db; degeneracy fallback to surface crossing. CRLF preserved; `# nvalues` updated. |
 | Loop Edit | `06a_loopedit_percentmean.psa` (default) | **Percent of mean speed**, window **3 s**, **20 %**, minimum velocity **0.10 m/s**, surface soak removal **off**, exclude scans marked bad **on**. |
 | Loop Edit (alt) | `06b_loopedit_fixedmin.psa` | **Fixed minimum velocity 0.10 m/s** (rough-weather alternative), otherwise as above. |
@@ -95,10 +95,27 @@ Source: `step00a_filter_qa.py` (`_audit/qc_filter_dpdt_summary.csv`).
 
 ---
 
+## Measured effect of the alignment and thermal-mass settings (P45_06 to P45_08, 52 casts)
+
+Thermocline down-cast minus up-cast salinity at the same temperature, median over casts (`tools/ctm_scan.py`):
++0.0034 PSU with no thermal-mass correction at 0.5 s, -0.033 with 0.03 / 7.0, -0.051 with 0.04 / 8.0, +0.0005 at
+0.575 s with 0.015 / 9.0. Changing the products from 0.5 s, 0.03 / 7.0 to 0.575 s, 0.015 / 9.0 raises 1 dbar
+salinity by 0.003 to 0.005 PSU (median per cruise), by up to 0.05 to 0.06 PSU in the sharpest thermocline bins.
+Details, per-cruise numbers and limits: `docs/VALIDATION.md`.
+
 ## Open decisions (tracked, not silently defaulted)
 
-1. **Cell Thermal Mass coefficients.** Using SBE defaults alpha 0.03 / (1/beta) 7.0. Some groups
-   use 0.04 / 8.0 for the 19-series. **Confirm with Drew** before treating CTM-sensitive salinity as final.
+1. **Temperature alignment and Cell Thermal Mass (decided 31 Dec 2026 by Reez; Drew and Pierre to review).**
+   Temperature +0.575 s, alpha 0.015, 1/beta 9.0, tuned together on down-cast against up-cast salinity in the
+   thermocline (`tools/ctm_scan.py`; `docs/VALIDATION.md`, "CTD temperature alignment and Cell Thermal Mass").
+   Sea-Bird's typical values overcorrected on this CTD: with the old 0.5 s advance, 0.03 / 7.0 left the down-cast
+   0.033 PSU fresher than the up-cast (median over 52 casts) and 0.04 / 8.0, the manual's typical value for a
+   19plus V2, 0.051; the tuned values leave 0.0005. The data fix temperature's timing relative to conductivity,
+   not where both sit relative to pressure: putting the extra 0.075 s on temperature (rather than holding
+   conductivity back by 0.075 s) assumes the thermistor is the slower sensor. That choice moves temperature in
+   the 1 dbar down-casts by up to 0.04 to 0.06 degC in the sharpest thermocline bins; the other one would leave
+   temperature as it was. The data fix alpha x (1/beta) (0.12 to 0.165 s), not the two apart: 0.020 / 6 scores
+   as well as 0.015 / 9. P45_09 is the first cruise these values were not tuned on: run `tools/ctm_scan.py` on it.
 2. **Oxygen alignment.** Held at +5 s (mid-range); the swept optimum was inconclusive. Final O2
    alignment defers to bottle-O2 calibration, so the O2 product is provisional.
 3. **Nitrate calibration coverage.** Zheng (2024) targets ~50 bottles spanning low/mid/high nitrate.
