@@ -19,8 +19,8 @@ decisions it carries are agreed (see "Before the first release").
 ## Before the first release
 
 - [ ] The open processing decisions are agreed with the supervisors and recorded in
-      `docs/PROCESSING_PARAMETERS.md`: Cell Thermal Mass coefficients and despiking (currently Sea-Bird defaults,
-      an open decision).
+      `docs/PROCESSING_PARAMETERS.md`: despiking (an open decision), and Drew's and Pierre's review of the
+      temperature alignment and Cell Thermal Mass settings decided in Dec 2026.
 - [ ] Pierre has seen the release (the plan agreed in Nov 2026).
 - [ ] `CITATION.cff`: your ORCID in place of `REPLACE-WITH-YOUR-ORCID`; co-authors added only with their agreement.
 - [ ] Zenodo: sign in at zenodo.org with GitHub, open the GitHub settings page, and switch the integration on

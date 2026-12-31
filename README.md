@@ -222,7 +222,7 @@ run command or a notebook default cannot change them silently:
 
 **Before the first run**
 
-- [ ] The PSAs in `psa/` (local, rebuilt in the Sea-Bird GUI): `01_datcnv`, `05_filter`, `02_alignctd`, `04_celltm`,
+- [ ] The PSAs in `psa/` (tracked in git, so a settings change is a commit that a sandbox reprocess can test): `01_datcnv`, `05_filter`, `02_alignctd`, `04_celltm`,
       `06a_loopedit_percentmean` (and `06b`), `07_derive`, `08b_binavg_1m_down`, `08d_binavg_1s_full`. step01 blanks
       their input and output directories, output file and name append in its working copies (`01_psa_sanitize_log.csv`),
       so a PSA saved after a test run in the GUI cannot rename the outputs. The bottle PSA is generated.
@@ -242,8 +242,14 @@ DatCnv -> Filter -> Align CTD -> Cell Thermal Mass -> Section (Python) -> Loop E
 ```
 
 - **Filter** (before Align): pressure 1.0 s; temperature and conductivity 0.5 s.
-- **Align CTD**: temperature +0.5 s, conductivity 0 s, SBE 43 oxygen +5 s (provisional until Winkler data).
-- **Cell Thermal Mass**: alpha 0.03, 1/beta 7.0 (Sea-Bird defaults; an open decision).
+- **Align CTD**: temperature +0.575 s, conductivity 0 s, SBE 43 oxygen +5 s (provisional until Winkler data).
+- **Cell Thermal Mass**: alpha 0.015, 1/beta 9.0.
+- The temperature advance and the thermal-mass correction were tuned together in Dec 2026 on down-cast against
+  up-cast salinity in the thermocline (52 casts of P45_06 to P45_08; `docs/VALIDATION.md`, "CTD temperature
+  alignment and Cell Thermal Mass"). Sea-Bird's typical values (0.5 s with 0.03 / 7, or 0.04 / 8) left the
+  down-cast 0.03 to 0.05 PSU fresher than the up-cast there; the tuned values leave 0.0005. `tools/ctm_scan.py`
+  repeats the tuning for a new cruise, and `tools/ctm_downup.py` and `tools/ctm_effect.py` check a sandbox
+  reprocess against the products. Decided by Reez on 31 Dec 2026; Drew and Pierre to review.
 - **Section**, a Python step: removes the surface soak and the equilibration dip before Loop Edit, whose
   running-maximum-pressure rule the dip would otherwise poison. Since Dec 2026 it starts at the final descent from
   near the surface (`suncat.section.final_descent_start`): walking back from the deepest scan, pauses, a bottom
@@ -472,6 +478,8 @@ instruments:
 | `tools/export_btl_pierre.py <CRUISE>` | `.btl` files to Pierre's 26-column bottle template, the full statistics, and notes on every blank or derived column |
 | `tools/compare_products.py <before> <after>` | Compares two cruise product trees file by file and column by column: rows added or removed, values moved, columns changed, files only on one side |
 | `tools/near_surface_legs_check.py <CRUISE> ...` | Down against up per 1 dbar bin in the top, regained and reference bands, per cast |
+| `tools/ctm_scan.py [CRUISE ...]` | Tunes the temperature advance and Cell Thermal Mass together on down-cast against up-cast salinity, after checking that its Python Align and Cell Thermal Mass reproduce Sea-Bird's files; `--fine`, `--validate-only` after a sandbox reprocess |
+| `tools/ctm_downup.py`, `tools/ctm_effect.py` | A sandbox reprocess against the products: down/up salinity in the 1 s files, and how far the 1 dbar salinity, density and temperature moved |
 | `combine_readable_profiles.py` | Stacks step04's readable tables into one cruise table |
 | `cnv_to_csv.py`, `verify_reproducibility.py`, `step03_run_report.py` | `.cnv` to CSV; compare two step01 runs; a readable step03 report |
 
@@ -496,7 +504,8 @@ calendar versions, `YYYY.M.D` (non-zero-padded), tagged `vYYYY.M.D` on `main` an
 - **SUNA Stage 1 re-derivation** (`STAGE1_MODE = "tsp"`, Sakamoto et al. 2009) is work in progress and needs
   `SNA2503E.cal`, the file the onboard nitrate was computed with; keep `"onboard"`.
 - **Open questions** carried in VALIDATION: the SUNA's factory against field gain, the ECO's Legacy coefficients
-  and third channel, P45_06's upper-layer chlorophyll, the Cell Thermal Mass coefficients.
+  and third channel, P45_06's upper-layer chlorophyll. The temperature alignment and Cell Thermal Mass settings
+  of Dec 2026 await Drew's and Pierre's review, and P45_09 will be their first test on data they were not tuned on.
 - **Package migration.** Parts of the notebooks still carry their own code that belongs in `suncat`.
 - **Two root variables.** `project_paths.py` reads `CTD_PIPELINE_ROOT`, `suncat.config` reads `SUNCAT_CTD_ROOT`; one
   should go.
