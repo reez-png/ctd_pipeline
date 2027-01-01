@@ -34,14 +34,17 @@ sandbox.zenodo.org is a separate copy of Zenodo whose DOIs are not real, so a tr
 real record will look like without making anything permanent. The integration must be on at the sandbox only:
 with it on at zenodo.org too, the trial would also make a real, permanent record.
 
-1. Sign in at sandbox.zenodo.org with GitHub (an account separate from zenodo.org), open Settings, GitHub, and
-   switch on `reez-png/ctd_pipeline`. Check that it is not switched on at zenodo.org.
+1. Log in at sandbox.zenodo.org with GitHub (an account separate from zenodo.org). In the profile menu click
+   GitHub, then Sync now, and switch on `reez-png/ctd_pipeline`; refresh to check it stayed on. Check that it is
+   not switched on at zenodo.org.
 2. On GitHub: Releases, Draft a new release, a new tag `v0.0.0-trial1` on `main`, title
    `SUNCAT sandbox trial (not a release)`, notes saying so. Publish it (the sandbox archives published releases,
    not drafts).
-3. Within minutes the sandbox lists the record under Uploads. Check: title, the author and ORCID, MIT license,
-   version, abstract, keywords; download the zip and check it holds only tracked files (no cruise measurements;
-   `git ls-files cruises` lists what is tracked there).
+3. In the sandbox, profile menu, GitHub, the repository: the release appears, and once processed (usually
+   minutes) its record DOI opens the record. Check: title, the author and ORCID, MIT license, version, abstract,
+   keywords; download the zip and check it holds only tracked files (as many files as `git ls-files`, and under
+   `cruises/` only what `git ls-files cruises` lists). A failed release shows its errors there (the release,
+   Errors).
 4. Delete the GitHub release and its tag (`git push origin --delete v0.0.0-trial1`), switch the sandbox
    integration off, and fix anything the record showed wrong in `CITATION.cff` before the real release.
    A trial number that was used cannot be reused at the sandbox, so a second trial is `v0.0.0-trial2`.

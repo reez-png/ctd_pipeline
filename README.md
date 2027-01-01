@@ -16,9 +16,9 @@ The repository holds two things:
   instrument files into calibrated, flagged products, organised by cruise under L0 to L3.
 
 Built on, and checked against, three cruises: P45_06 (April 2026, 11 casts), P45_07 (July and August 2026, 31
-casts) and P45_08 (December 2026, 10 casts). On 12 Dec 2026 each was rebuilt from its raw files with a fresh copy
-of the code and matched its products file for file (P45_08 up to the inputs it still lacks: bottle nitrate,
-chlorophyll bottles, station positions). What the pipeline recovers on them, and what it cannot yet settle, is in
+casts) and P45_08 (December 2026, 10 casts). On 1 Jan 2027 each was rebuilt from its raw files with the tuned
+temperature alignment and Cell Thermal Mass, and matched a sandbox rebuild from a fresh copy of the same code file
+for file (P45_08 up to the inputs it still lacks: bottle nitrate, chlorophyll bottles, station positions). What the pipeline recovers on them, and what it cannot yet settle, is in
 [`docs/VALIDATION.md`](docs/VALIDATION.md).
 
 Contents: [instruments](#1-the-instruments-it-is-built-for) ·
@@ -122,8 +122,8 @@ environment variable `CTD_PIPELINE_ROOT` (`suncat.config` and `tools/make_baseli
 **Data availability.** This repository holds the processing code only. The cruise measurements (raw `.hex`, SUNA
 frames, L0 to L3 products, discrete nutrient, chlorophyll and oxygen tables, station positions) are excluded by
 `.gitignore`; they are part of the OMI P45 cruise dataset and available on reasonable request. The Sea-Bird PSA
-files are not tracked either; [`docs/PROCESSING_PARAMETERS.md`](docs/PROCESSING_PARAMETERS.md) is the tracked
-record of every processing parameter.
+files are tracked (`psa/`), and [`docs/PROCESSING_PARAMETERS.md`](docs/PROCESSING_PARAMETERS.md) records every
+processing parameter with the reason for it.
 
 ---
 
@@ -343,7 +343,7 @@ difference (step00d), and soak against no-soak near-surface quality (step00e, `s
 | SUNA homogeneous-layer fit on clock-corrected depths (Dec 2026) | a1 0.854, a0 -0.65, R2 0.966, 14 bottles (as logged: 0.862, -0.52, 13) | a1 0.880 (95% CI 0.821 to 0.939), a0 -0.04, R2 0.978, 24 bottles (as logged: 6) | |
 | SUNA response time tau, median over casts (step02b, clock-corrected) | 7.2 s (90% interval 2.6 to 10.4) | 5.9 s (4.5 to 8.7) | 4.9 s (1.5 to 7.4) over 10 casts; 6.5 s on the 6 with a nitracline |
 | 2 dbar bins with down and up more than 2 uM apart, as logged to clock-corrected (step02c, onboard scale) | 36% to 21% | 69% to 36% | 32% to 18% |
-| Gridded 1 dbar bins with down and up more than 2 uM apart (step08, calibrated) | 30% | 42% (41.5% under the old 0.89 gain: those frames already carried the clock) | not gridded (no bottles) |
+| Gridded 1 dbar bins with down and up more than 2 uM apart (step08, calibrated) | 30% | 42% (41.5% under the old 0.89 gain: those frames already carried the clock) | gridded since 1 Jan 2027 on the provisional onboard values; share not yet tallied |
 
 The rows from the clock offset down come from the runs before the 11 Dec 2026 reprocess (new Section start, full
 1 s record). The P45_07 response and bottle-depth results below were rechecked on it.
@@ -437,7 +437,8 @@ instruments:
 
 1. **Another Sea-Bird CTD** (SBE 911plus, 25plus, another 19plus): step01 works unchanged; supply its `.xmlcon`
    and rebuild the PSAs for its sensors (Align advances, Cell Thermal Mass and Filter differ by instrument; the
-   step00a to step00c notebooks help choose them). Record every value in `docs/PROCESSING_PARAMETERS.md`.
+   step00a to step00c notebooks help choose them, and `tools/ctm_scan.py` tunes the temperature advance and Cell
+   Thermal Mass together from down-cast against up-cast salinity). Record every value in `docs/PROCESSING_PARAMETERS.md`.
 2. **Column names.** Readers resolve pressure from `prdM`/`prDM`/`prSM` and a few variants, and PAR from any column
    starting with `par`. Instrument-specific names are listed in each notebook's settings: step07's `TARGETS`
    (`sensor_cols`, for example `flECO-AFL`, `wetCDOM`, `flC`; oxygen `sbeox0Mm/L`), step04's `CTD_VARIABLES` and
@@ -487,14 +488,15 @@ instruments:
 
 ## 9. Tests, baseline and CI
 
-`pytest -q` runs the suite (about 320 tests on a machine with the cruise data, Dec 2026; tests that need cruise data or
+`pytest -q` runs the suite (391 passed and 2 skipped on a machine with the cruise data, 31 Dec 2026; tests that need cruise data or
 the Sea-Bird software skip elsewhere). GitHub Actions runs it on Python 3.10 to 3.12 on every push. Notebook tests
 run the real notebooks on synthetic cruises through `tools/run_notebook.py`. `tools/make_baseline.py` freezes the
 current L2 products under `tests/baseline/local/` (git-ignored); `tests/test_baseline_products.py` then reports any
 product that changes, so a change that moves a number is reviewed before the baseline is frozen again.
 
 Workflow: each piece of work on a fresh branch from `main`, one squash-merged pull request each. Versions are
-calendar versions, `YYYY.M.D` (non-zero-padded), tagged `vYYYY.M.D` on `main` and set in `pyproject.toml`.
+calendar versions, `YYYY.M.D` (non-zero-padded), tagged `vYYYY.M.D` on `main` and set in `pyproject.toml`,
+`CITATION.cff` and `suncat.__version__`; each release is archived by Zenodo with a DOI ([`docs/RELEASING.md`](docs/RELEASING.md)).
 
 ---
 
