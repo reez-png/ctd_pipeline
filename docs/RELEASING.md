@@ -22,16 +22,35 @@ decisions it carries are agreed (see "Before the first release").
       `docs/PROCESSING_PARAMETERS.md`: despiking (an open decision), and Drew's and Pierre's review of the
       temperature alignment and Cell Thermal Mass settings decided in Dec 2026.
 - [ ] Pierre has seen the release (the plan agreed in Nov 2026).
-- [ ] `CITATION.cff`: your ORCID in place of `REPLACE-WITH-YOUR-ORCID`; co-authors added only with their agreement.
+- [x] `CITATION.cff`: your ORCID (0000-0002-9760-1472, Jan 2027). Co-authors are added only with their agreement.
+- [ ] A trial release on the Zenodo sandbox has produced a record whose title, author, ORCID, license, version
+      and files are right (below).
 - [ ] Zenodo: sign in at zenodo.org with GitHub, open the GitHub settings page, and switch the integration on
-      for `reez-png/ctd_pipeline`. (Zenodo's sandbox, sandbox.zenodo.org, can be used first for a trial release
-      whose DOI is not real.)
+      for `reez-png/ctd_pipeline`, after switching it off on the sandbox.
+
+## A trial on the Zenodo sandbox
+
+sandbox.zenodo.org is a separate copy of Zenodo whose DOIs are not real, so a trial release there shows what the
+real record will look like without making anything permanent. The integration must be on at the sandbox only:
+with it on at zenodo.org too, the trial would also make a real, permanent record.
+
+1. Sign in at sandbox.zenodo.org with GitHub (an account separate from zenodo.org), open Settings, GitHub, and
+   switch on `reez-png/ctd_pipeline`. Check that it is not switched on at zenodo.org.
+2. On GitHub: Releases, Draft a new release, a new tag `v0.0.0-trial1` on `main`, title
+   `SUNCAT sandbox trial (not a release)`, notes saying so. Publish it (the sandbox archives published releases,
+   not drafts).
+3. Within minutes the sandbox lists the record under Uploads. Check: title, the author and ORCID, MIT license,
+   version, abstract, keywords; download the zip and check it holds only tracked files (no cruise measurements;
+   `git ls-files cruises` lists what is tracked there).
+4. Delete the GitHub release and its tag (`git push origin --delete v0.0.0-trial1`), switch the sandbox
+   integration off, and fix anything the record showed wrong in `CITATION.cff` before the real release.
+   A trial number that was used cannot be reused at the sandbox, so a second trial is `v0.0.0-trial2`.
 
 ## Each release
 
-1. On a fresh branch from `main`: set the version in `pyproject.toml` and `CITATION.cff` to the calendar version
+1. On a fresh branch from `main`: set the version in `pyproject.toml`, `CITATION.cff` and `src/suncat/__init__.py` to the calendar version
    `YYYY.M.D` (no zero padding) and `date-released` to that day; add a dated section to `CHANGELOG.md`.
-   `tests/test_citation_metadata.py` fails if the two versions differ.
+   `tests/test_citation_metadata.py` fails if the three versions differ.
 2. `pytest -q` passes; merge the pull request.
 3. On GitHub: Releases, Draft a new release, tag `vYYYY.M.D` on `main`, title `SUNCAT YYYY.M.D`, notes from the
    CHANGELOG section. Publishing it is what triggers Zenodo.
