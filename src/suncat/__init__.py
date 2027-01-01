@@ -6,4 +6,4 @@ Two layers, kept deliberately separate:
   - an OPTIONAL, Windows-only SBE backend (suncat.sbe) that drives the proprietary
     SBEDataProcessing executables via the .psa files, used on the acquisition machine only.
 """
-__version__ = "0.0.0"
+__version__ = "2026.11.11"  # = pyproject.toml and CITATION.cff (tests/test_citation_metadata.py)
