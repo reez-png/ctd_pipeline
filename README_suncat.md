@@ -40,5 +40,4 @@ The existing `.gitignore` and nbstripout discipline carry over unchanged.
 
 ## License
 
-TODO: choose before first public release. MIT or BSD-3-Clause are the usual choices for
-research Python.
+MIT (`LICENSE`). How to cite: `CITATION.cff`; releases and their DOIs: `docs/RELEASING.md`.
