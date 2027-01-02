@@ -495,7 +495,7 @@ current L2 products under `tests/baseline/local/` (git-ignored); `tests/test_bas
 product that changes, so a change that moves a number is reviewed before the baseline is frozen again.
 
 Workflow: each piece of work on a fresh branch from `main`, one squash-merged pull request each. Versions are
-calendar versions, `YYYY.M.D` (non-zero-padded), tagged `vYYYY.M.D` on `main` and set in `pyproject.toml`,
+calendar versions, `YYYY.M.D` (non-zero-padded), tagged `YYYY.M.D` on `main` (no `v`) and set in `pyproject.toml`,
 `CITATION.cff` and `suncat.__version__`; each release is archived by Zenodo with a DOI ([`docs/RELEASING.md`](docs/RELEASING.md)).
 
 ---
