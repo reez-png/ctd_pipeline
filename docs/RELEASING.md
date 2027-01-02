@@ -23,8 +23,11 @@ decisions it carries are agreed (see "Before the first release").
       temperature alignment and Cell Thermal Mass settings decided in Dec 2026.
 - [ ] Pierre has seen the release (the plan agreed in Nov 2026).
 - [x] `CITATION.cff`: your ORCID (0000-0002-9760-1472, Jan 2027). Co-authors are added only with their agreement.
-- [ ] A trial release on the Zenodo sandbox has produced a record whose title, author, ORCID, license, version
-      and files are right (below).
+- [x] A trial release on the Zenodo sandbox (2 Jan 2027, tag `v0.0.0-trial1`, sandbox record 673817): title,
+      author, ORCID, affiliation, abstract, keywords, MIT license and resource type came from `CITATION.cff` as
+      intended, and the archive was main at `288e7a5`. Two things learnt: Zenodo takes the record's version from the
+      release tag, not from `CITATION.cff` (hence tags without a `v`, below), and its publication date is the day
+      the release is published. The GitHub release and tag were deleted afterwards.
 - [ ] Zenodo: sign in at zenodo.org with GitHub, open the GitHub settings page, and switch the integration on
       for `reez-png/ctd_pipeline`, after switching it off on the sandbox.
 
@@ -55,7 +58,8 @@ with it on at zenodo.org too, the trial would also make a real, permanent record
    `YYYY.M.D` (no zero padding) and `date-released` to that day; add a dated section to `CHANGELOG.md`.
    `tests/test_citation_metadata.py` fails if the three versions differ.
 2. `pytest -q` passes; merge the pull request.
-3. On GitHub: Releases, Draft a new release, tag `vYYYY.M.D` on `main`, title `SUNCAT YYYY.M.D`, notes from the
+3. On GitHub: Releases, Draft a new release, tag `YYYY.M.D` on `main` (no `v`: Zenodo shows the tag as the
+   version, which must read as the package's), title `SUNCAT YYYY.M.D`, notes from the
    CHANGELOG section. Publishing it is what triggers Zenodo.
 4. Within minutes Zenodo shows the record and its DOI. Check the authors, title and license on the record.
 5. On a fresh branch: add the DOI badge under the title of `README.md`, and to `CITATION.cff` the concept DOI as
