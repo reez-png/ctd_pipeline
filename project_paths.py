@@ -186,6 +186,8 @@ PRODUCTS = (
     # written beside the profile figures)
     ("profile_tables",       "L2/CTD/profile_tables",  "L3/CTD/profiles_readable", "*_readable.csv"),
     ("profiles_table",       "L2/CTD",                 "L3/CTD",                  "combined_all_casts_*.csv"),
+    # the deposit files (tools/export_dataset.py): netCDF and CSV with quality flags, built from L3/gridded
+    ("dataset_export",       "L3/export",              "L3/export",               "*"),
 )
 LAYOUTS = {
     "v1": {key: v1 for key, v1, _v2, _g in PRODUCTS},

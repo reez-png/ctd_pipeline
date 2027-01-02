@@ -1,0 +1,20 @@
+{
+  "_how": "Copy to cruises/<CRUISE>/metadata/dataset_attributes.json (git-ignored) and fill in. tools/export_dataset.py writes every key that does not start with _ as a global attribute of the netCDF file (ACDD-1.3 names). Leave a key empty to leave it out.",
+  "title": "CTD, SUNA nitrate and chlorophyll profiles, cruise <CRUISE>, Ghana shelf (Gulf of Guinea), <month year>",
+  "summary": "",
+  "keywords": "oceanography, CTD, nitrate, chlorophyll, Ghana shelf, Gulf of Guinea",
+  "project": "Ocean Margins Initiative (OMI)",
+  "institution": "",
+  "platform": "",
+  "platform_name": "",
+  "chief_scientist": "",
+  "creator_name": "",
+  "creator_email": "",
+  "creator_institution": "",
+  "contributor_name": "",
+  "contributor_role": "",
+  "source": "Sea-Bird SBE 19plus V2 CTD (s/n 8460) with SBE 43 oxygen and ECO V2 fluorometer; Sea-Bird SUNA V2 nitrate (s/n 2503)",
+  "references": "",
+  "license": "",
+  "acknowledgement": ""
+}

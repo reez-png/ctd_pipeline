@@ -121,7 +121,8 @@ environment variable `CTD_PIPELINE_ROOT` (`suncat.config` and `tools/make_baseli
 
 **Data availability.** This repository holds the processing code only. The cruise measurements (raw `.hex`, SUNA
 frames, L0 to L3 products, discrete nutrient, chlorophyll and oxygen tables, station positions) are excluded by
-`.gitignore`; they are part of the OMI P45 cruise dataset and available on reasonable request. The Sea-Bird PSA
+`.gitignore`; they are part of the OMI P45 cruise dataset and available on reasonable request. `tools/export_dataset.py`
+writes a cruise's profiles in the form a data repository expects ([`docs/DATA_EXPORT.md`](docs/DATA_EXPORT.md)). The Sea-Bird PSA
 files are tracked (`psa/`), and [`docs/PROCESSING_PARAMETERS.md`](docs/PROCESSING_PARAMETERS.md) records every
 processing parameter with the reason for it.
 
@@ -481,6 +482,7 @@ instruments:
 | `tools/near_surface_legs_check.py <CRUISE> ...` | Down against up per 1 dbar bin in the top, regained and reference bands, per cast |
 | `tools/ctm_scan.py [CRUISE ...]` | Tunes the temperature advance and Cell Thermal Mass together on down-cast against up-cast salinity, after checking that its Python Align and Cell Thermal Mass reproduce Sea-Bird's files; `--fine`, `--validate-only` after a sandbox reprocess |
 | `tools/ctm_downup.py`, `tools/ctm_effect.py` | A sandbox reprocess against the products: down/up salinity in the 1 s files, and how far the 1 dbar salinity, density and temperature moved |
+| `tools/export_dataset.py <CRUISE>` | The cruise's L3 profiles as files to deposit: CF netCDF and CSV with an IODE quality flag on every value, into `L3/export/` ([`docs/DATA_EXPORT.md`](docs/DATA_EXPORT.md)) |
 | `combine_readable_profiles.py` | Stacks step04's readable tables into one cruise table |
 | `cnv_to_csv.py`, `verify_reproducibility.py`, `step03_run_report.py` | `.cnv` to CSV; compare two step01 runs; a readable step03 report |
 
